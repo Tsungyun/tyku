@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>通用型快速唱票系統</title>
+  
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.6/babel.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+</head>
+<body>
+  <div id="root">
+    <div style="display: flex; flex-direction: column; justify-content: center; align-items: center; height: 100vh; font-family: sans-serif; color: #4b5563; text-align: center; line-height: 1.6;">
+      <h2 style="font-size: 1.5rem; margin-bottom: 10px;">系統初始化中...</h2>
+      <p>若長時間停留在此畫面，請確認您的<b>設備已連上網路</b>。<br/>若已連網，可能是目前網路環境（如學校防火牆）阻擋了必要的系統元件，請嘗試更換網路連線（如手機熱點）。</p>
+    </div>
+  </div>
+
+<!-- 專屬版權宣告頁尾 (乾淨、單行設計) -->
+    <div class="text-center text-gray-400 text-sm mt-8 mb-4 tracking-wider">
+        &copy; 谷宗芸老師設計 / AI 輔助生成
+    </div>
+
+  <script type="text/babel">
+    const { useState } = React; // 移除了未使用到的 useEffect，保持程式碼整潔
+
+    // 自定義圖示組件
+    const Icons = {
+      CheckSquare: ({ className }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><rect width="18" height="18" x="3" y="3" rx="2"/><path d="m9 12 2 2 4-4"/></svg>,
+      BarChart3: ({ className }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>,
+      Settings: ({ className }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>,
+      AlertTriangle: ({ className }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>,
+      Check: ({ className }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polyline points="20 6 9 17 4 12"/></svg>,
+      Trash2: ({ className }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>,
+      RotateCcw: ({ className }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>,
+      MinusCircle: ({ className }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/></svg>,
+      PlusCircle: ({ className }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="10"/><path d="M12 8v8"/><path d="M8 12h8"/></svg>,
+      Download: ({ className }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>,
+      XCircle: ({ className }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg>,
+      Palette: ({ className }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+    };
+
+    function App() {
+      const defaultCandidates = Array.from({ length: 71 }, (_, i) => `${i + 1}號 候選人`);
+
+      const [candidates, setCandidates] = useState(defaultCandidates);
+      const [votes, setVotes] = useState({});
+      const [currentSelection, setCurrentSelection] = useState([]);
+      const [history, setHistory] = useState([]); 
+      const [invalidVotes, setInvalidVotes] = useState(0);
+      const [activeTab, setActiveTab] = useState('voting'); 
+      const [alertMsg, setAlertMsg] = useState('');
+
+      const [electionTitle, setElectionTitle] = useState('教師會選舉');
+      const [maxVotes, setMaxVotes] = useState(9);
+      const [themeColor, setThemeColor] = useState('#2563eb'); 
+
+      const [settingsText, setSettingsText] = useState(defaultCandidates.join('\n'));
+
+      const getLightenColor = (hexColor) => {
+        return hexColor + '1A'; 
+      };
+
+      const [confirmState, setConfirmState] = useState({
+        isOpen: false, message: '', onConfirm: null,
+      });
+
+      const showConfirm = (message, onConfirm) => {
+        setConfirmState({ isOpen: true, message, onConfirm });
+      };
+
+      const closeConfirm = () => {
+        setConfirmState({ isOpen: false, message: '', onConfirm: null });
+      };
+
+      const showAlert = (msg) => {
+        setAlertMsg(msg);
+        setTimeout(() => setAlertMsg(''), 3000);
+      };
+
+      const handleSaveSettings = () => {
+        const newList = settingsText.split('\n').map(name => name.trim()).filter(name => name !== '');
+        if (newList.length === 0) {
+          showAlert('名單不能為空！');
+          return;
+        }
+        showConfirm('儲存新名單將會【清除所有目前的計票紀錄】，確定要繼續嗎？', () => {
+          setCandidates(newList);
+          setVotes({});
+          setCurrentSelection([]);
+          setHistory([]);
+          setInvalidVotes(0);
+          setActiveTab('voting');
+          showAlert('名單已更新，計票已重置！');
+        });
+      };
+
+      const toggleSelection = (index) => {
+        if (currentSelection.includes(index)) {
+          setCurrentSelection(currentSelection.filter(i => i !== index));
+        } else {
+          if (currentSelection.length >= maxVotes) {
+            showAlert(`這張選票最多只能勾選 ${maxVotes} 位候選人！`);
+            return;
+          }
+          setCurrentSelection([...currentSelection, index]);
+        }
+      };
+
+      const submitBallot = () => {
+        if (currentSelection.length === 0) {
+          showConfirm('目前未勾選任何候選人，要直接記為「廢票」並繼續嗎？', () => {
+            setInvalidVotes(prev => prev + 1);
+            setHistory([...history, 'INVALID']);
+            setCurrentSelection([]);
+            showAlert('已記錄一張廢票！');
+          });
+          return;
+        }
+
+        const newVotes = { ...votes };
+        currentSelection.forEach(idx => {
+          newVotes[idx] = (newVotes[idx] || 0) + 1;
+        });
+        setVotes(newVotes);
+        setHistory([...history, currentSelection]);
+        setCurrentSelection([]); 
+      };
+
+      const submitInvalidBallot = () => {
+        showConfirm('確定要將這張選票記為「廢票」嗎？\n(目前畫面上勾選的選項將被清除)', () => {
+          setInvalidVotes(prev => prev + 1);
+          setHistory([...history, 'INVALID']);
+          setCurrentSelection([]);
+          showAlert('已記錄一張廢票！');
+        });
+      };
+
+      const undoLastBallot = () => {
+        if (history.length === 0) {
+          showAlert('目前沒有任何計票紀錄可以撤回！');
+          return;
+        }
+        showConfirm('確定要「撤回」剛剛送出的上一張選票嗎？\n(系統會扣除剛才加上的票數，並把選項退回畫面上讓您重新修改)', () => {
+          const lastSelection = history[history.length - 1];
+          
+          if (lastSelection === 'INVALID') {
+            setInvalidVotes(prev => Math.max(0, prev - 1));
+            setHistory(history.slice(0, -1));
+            setCurrentSelection([]);
+            showAlert('已撤回上一張廢票！');
+          } else {
+            const newVotes = { ...votes };
+            lastSelection.forEach(idx => {
+              if (newVotes[idx] > 0) newVotes[idx] -= 1;
+            });
+            setVotes(newVotes);
+            setHistory(history.slice(0, -1)); 
+            setCurrentSelection(lastSelection); 
+            showAlert('已撤回上一張選票！請修改後再次送出。');
+          }
+        });
+      };
+
+      const deductVote = (index, name) => {
+        if ((votes[index] || 0) === 0) {
+          showAlert('該候選人目前票數為 0，無法扣除！');
+          return;
+        }
+        showConfirm(`【補救機制】\n確定要手動扣除 ${name} 1 票嗎？`, () => {
+          setVotes(prev => ({ ...prev, [index]: prev[index] - 1 }));
+          showAlert(`已扣除 ${name} 1 票`);
+        });
+      };
+
+      const addVote = (index, name) => {
+        showConfirm(`【補救機制】\n確定要手動增加 ${name} 1 票嗎？`, () => {
+          setVotes(prev => ({ ...prev, [index]: (prev[index] || 0) + 1 }));
+          showAlert(`已增加 ${name} 1 票`);
+        });
+      };
+
+      const clearAllData = () => {
+        showConfirm('警告：這將會清除所有計票紀錄，確定要繼續嗎？', () => {
+          setVotes({});
+          setHistory([]);
+          setInvalidVotes(0);
+          setCurrentSelection([]);
+          showAlert('計票紀錄已完全清除！');
+        });
+      };
+
+      const getSortedResults = () => {
+        return candidates.map((name, index) => ({
+          index,
+          name,
+          count: votes[index] || 0
+        })).sort((a, b) => b.count - a.count);
+      };
+
+      const downloadResults = () => {
+        const resultsDiv = document.getElementById('results-capture-area');
+        if (!resultsDiv) return;
+
+        showAlert('正在產生圖檔，請稍候...');
+
+        window.html2canvas(resultsDiv, {
+          scale: 2,
+          backgroundColor: '#ffffff',
+        }).then(canvas => {
+          const link = document.createElement('a');
+          link.download = `${electionTitle}_開票結果.png`; 
+          link.href = canvas.toDataURL('image/png');
+          link.click();
+        }).catch(err => {
+          console.error('截圖失敗', err);
+          showAlert('產生圖檔失敗，請稍後再試。');
+        });
+      };
+
+      return (
+        <div className="min-h-screen bg-gray-50 text-gray-800 font-sans pb-10">
+          <header style={{ backgroundColor: themeColor }} className="text-white shadow-md sticky top-0 z-10 transition-colors duration-300">
+            <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
+              <h1 className="text-xl font-bold flex items-center gap-2">
+                <Icons.CheckSquare className="w-6 h-6" />
+                {electionTitle} - 計票系統
+              </h1>
+              <nav className="flex gap-1 sm:gap-2">
+                <button onClick={() => setActiveTab('voting')} className={`px-2 sm:px-3 py-2 rounded-md flex items-center gap-1 transition-colors ${activeTab === 'voting' ? 'bg-black/20' : 'hover:bg-black/10'}`}>
+                  <Icons.CheckSquare className="w-4 h-4" /> <span className="hidden sm:inline">計票區</span>
+                </button>
+                <button onClick={() => setActiveTab('results')} className={`px-2 sm:px-3 py-2 rounded-md flex items-center gap-1 transition-colors ${activeTab === 'results' ? 'bg-black/20' : 'hover:bg-black/10'}`}>
+                  <Icons.BarChart3 className="w-4 h-4" /> <span className="hidden sm:inline">開票結果</span>
+                </button>
+                <button onClick={() => setActiveTab('settings')} className={`px-2 sm:px-3 py-2 rounded-md flex items-center gap-1 transition-colors ${activeTab === 'settings' ? 'bg-black/20' : 'hover:bg-black/10'}`}>
+                  <Icons.Settings className="w-4 h-4" /> <span className="hidden sm:inline">系統設定</span>
+                </button>
+              </nav>
+            </div>
+          </header>
+
+          {confirmState.isOpen && (
+            <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[100] px-4 backdrop-blur-sm">
+              <div className="bg-white rounded-xl shadow-2xl p-6 max-w-sm w-full border border-gray-200 transform transition-all">
+                <div className="flex items-center gap-3 mb-4 text-gray-800">
+                  <Icons.AlertTriangle className="w-7 h-7 text-yellow-500 flex-shrink-0" />
+                  <h3 className="text-xl font-bold">系統確認</h3>
+                </div>
+                <p className="text-gray-600 mb-6 whitespace-pre-wrap leading-relaxed">{confirmState.message}</p>
+                <div className="flex justify-end gap-3 mt-2">
+                  <button 
+                    onClick={closeConfirm}
+                    className="px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors font-medium"
+                  >
+                    取消
+                  </button>
+                  <button 
+                    onClick={() => {
+                      confirmState.onConfirm();
+                      closeConfirm();
+                    }}
+                    style={{ backgroundColor: themeColor }}
+                    className="px-5 py-2.5 text-white rounded-lg transition-opacity hover:opacity-90 font-medium shadow-md"
+                  >
+                    確定執行
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {alertMsg && (
+            <div className="fixed top-20 left-1/2 transform -translate-x-1/2 bg-gray-800 text-white px-6 py-3 rounded-lg shadow-lg z-50 flex items-center gap-2">
+              <Icons.AlertTriangle className="w-5 h-5 text-yellow-400" />
+              {alertMsg}
+            </div>
+          )}
+
+          <main className="max-w-6xl mx-auto px-4 py-6">
+            
+            {activeTab === 'voting' && (
+              <div className="space-y-6">
+                <div className="bg-white border-l-4 p-4 rounded-r-lg shadow-sm" style={{ borderLeftColor: themeColor }}>
+                  <h2 className="text-xl font-bold" style={{ color: themeColor }}>{electionTitle} (最多選 {maxVotes} 人)</h2>
+                  <p className="text-gray-600 mt-1 text-sm italic">
+                    *僅正式會員擁有投票資格與被選舉權* 姓名排列依照會員卡號
+                  </p>
+                </div>
+
+                <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-200 flex flex-col md:flex-row items-center justify-between gap-4 sticky top-[72px] z-10">
+                  <div className="flex flex-col w-full md:w-auto text-center md:text-left">
+                    <span className="text-gray-500 text-sm">已處理選票</span>
+                    <div className="flex items-baseline justify-center md:justify-start gap-2">
+                      <span className="text-2xl font-bold" style={{ color: themeColor }}>{history.length} <span className="text-lg text-gray-600">張</span></span>
+                      {invalidVotes > 0 && <span className="text-sm text-red-500 font-medium">(含廢票 {invalidVotes} 張)</span>}
+                    </div>
+                  </div>
+                  
+                  <div className="flex-1 flex flex-col items-center">
+                    <span className="text-gray-500 text-sm">本張選票已勾選</span>
+                    <div className="text-3xl font-bold">
+                      <span className={currentSelection.length === maxVotes ? 'text-red-500' : ''} style={{ color: currentSelection.length === maxVotes ? '#ef4444' : themeColor }}>
+                        {currentSelection.length}
+                      </span>
+                      <span className="text-gray-400 text-xl"> / {maxVotes} 人</span>
+                    </div>
+                  </div>
+
+                  <div className="flex w-full md:w-auto gap-2 flex-wrap justify-end">
+                    <button
+                      onClick={undoLastBallot}
+                      disabled={history.length === 0}
+                      className={`flex-1 sm:flex-none flex items-center justify-center gap-1 px-4 py-3 rounded-lg transition-colors font-medium shadow-md ${history.length === 0 ? 'bg-gray-100 text-gray-400 cursor-not-allowed' : 'bg-red-50 hover:bg-red-100 text-red-600 border border-red-200'}`}
+                      title="撤回剛剛送出的選票"
+                    >
+                      <Icons.RotateCcw className="w-5 h-5" />
+                      撤回
+                    </button>
+                    <button
+                      onClick={submitInvalidBallot}
+                      className="flex-1 sm:flex-none flex items-center justify-center gap-1 px-4 py-3 bg-gray-500 hover:bg-gray-600 text-white rounded-lg transition-colors font-bold shadow-md"
+                    >
+                      <Icons.XCircle className="w-5 h-5" />
+                      記為廢票
+                    </button>
+                    <button
+                      onClick={submitBallot}
+                      style={{ backgroundColor: themeColor }}
+                      className="flex-1 sm:flex-none flex items-center justify-center gap-1 px-8 py-3 text-white rounded-lg transition-opacity hover:opacity-90 font-bold text-lg shadow-md"
+                    >
+                      <Icons.Check className="w-6 h-6" />
+                      送出選票
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3">
+                  {candidates.map((name, index) => {
+                    const isSelected = currentSelection.includes(index);
+                    return (
+                      <button
+                        key={index}
+                        onClick={() => toggleSelection(index)}
+                        style={isSelected ? {
+                          borderColor: themeColor,
+                          backgroundColor: getLightenColor(themeColor),
+                          color: themeColor
+                        } : {}}
+                        className={`
+                          relative p-3 rounded-lg border-2 text-center transition-all duration-200 aspect-square flex flex-col items-center justify-center
+                          ${isSelected ? 'shadow-md transform scale-105 font-bold' : 'border-gray-200 bg-white hover:border-gray-300 text-gray-700'}
+                        `}
+                      >
+                        {isSelected && (
+                          <div className="absolute top-2 right-2 text-white rounded-full p-0.5" style={{ backgroundColor: themeColor }}>
+                            <Icons.Check className="w-4 h-4" />
+                          </div>
+                        )}
+                        <span className="text-sm opacity-70 mb-1">#{index + 1}</span>
+                        <span className="text-lg leading-tight line-clamp-2">{name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'results' && (
+              <div className="space-y-4">
+                <div className="flex justify-end">
+                  <button 
+                    onClick={downloadResults}
+                    style={{ backgroundColor: themeColor }}
+                    className="flex items-center gap-2 px-5 py-2.5 text-white rounded-lg transition-opacity hover:opacity-90 font-medium shadow-md"
+                  >
+                    <Icons.Download className="w-5 h-5" />
+                    下載開票結果圖檔
+                  </button>
+                </div>
+                
+                <div id="results-capture-area" className="bg-white rounded-xl shadow-sm border border-gray-200 p-8">
+                  <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 border-b pb-4 gap-4">
+                    <h2 className="text-2xl font-bold flex items-center gap-2" style={{ color: themeColor }}>
+                      <Icons.BarChart3 className="w-6 h-6" />
+                      {electionTitle} - 開票統計
+                    </h2>
+                    
+                    <div className="flex flex-wrap gap-4 text-gray-700 bg-gray-50 p-3 rounded-lg border border-gray-200">
+                      <div className="flex items-center gap-1 border-r border-gray-300 pr-4">
+                        總票數：<span className="font-bold text-xl">{history.length}</span>
+                      </div>
+                      <div className="flex items-center gap-1 border-r border-gray-300 pr-4">
+                        有效票：<span className="font-bold text-xl" style={{ color: themeColor }}>{history.length - invalidVotes}</span>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        廢票：<span className="font-bold text-xl text-red-500">{invalidVotes}</span>
+                        <button 
+                          onClick={() => showConfirm('確定手動扣除 1 張廢票嗎？', () => setInvalidVotes(prev => Math.max(0, prev - 1)))}
+                          className="text-gray-300 hover:text-red-500 ml-1 transition-colors"
+                          data-html2canvas-ignore="true"
+                        ><Icons.MinusCircle className="w-5 h-5" /></button>
+                        <button 
+                          onClick={() => showConfirm('確定手動增加 1 張廢票嗎？', () => setInvalidVotes(prev => prev + 1))}
+                          className="text-gray-300 hover:text-blue-500 transition-colors"
+                          data-html2canvas-ignore="true"
+                        ><Icons.PlusCircle className="w-5 h-5" /></button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {getSortedResults().map((item, rank) => (
+                      <div key={item.index} className="flex items-center p-4 bg-gray-50 rounded-lg border border-gray-100 hover:bg-gray-100 transition-colors">
+                        <div className={`w-8 h-8 flex items-center justify-center rounded-full font-bold mr-4 ${
+                          rank < maxVotes ? 'bg-yellow-400 text-yellow-900' : 'bg-gray-200 text-gray-600'
+                        }`}>
+                          {rank + 1}
+                        </div>
+                        <div className="flex-1">
+                          <div className="text-sm text-gray-500">#{item.index + 1}</div>
+                          <div className="font-bold text-lg">{item.name}</div>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <button 
+                            onClick={() => deductVote(item.index, item.name)}
+                            className="text-gray-300 hover:text-red-500 p-1.5 rounded-full transition-all"
+                            data-html2canvas-ignore="true"
+                          ><Icons.MinusCircle className="w-5 h-5" /></button>
+                          
+                          <div className="text-2xl font-black w-10 text-center" style={{ color: themeColor }}>
+                            {item.count}
+                          </div>
+
+                          <button 
+                            onClick={() => addVote(item.index, item.name)}
+                            className="text-gray-300 hover:text-blue-500 p-1.5 rounded-full transition-all"
+                            data-html2canvas-ignore="true"
+                          ><Icons.PlusCircle className="w-5 h-5" /></button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'settings' && (
+              <div className="space-y-6 max-w-2xl mx-auto">
+                <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+                  <h2 className="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2 border-b pb-3">
+                    <Icons.Palette className="w-5 h-5 text-gray-500" />
+                    外觀與規則設定 <span className="text-sm font-normal text-green-600 ml-2">(修改即時生效，不會影響目前計票)</span>
+                  </h2>
+                  
+                  <div className="space-y-5">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">選票名稱</label>
+                      <input 
+                        type="text" 
+                        value={electionTitle}
+                        onChange={(e) => setElectionTitle(e.target.value)}
+                        className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:outline-none transition-shadow"
+                        placeholder="例如：教師會理事選票"
+                      />
+                    </div>
+                    
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">最多可圈選人數</label>
+                        <input 
+                          type="number" 
+                          min="1"
+                          value={maxVotes}
+                          onChange={(e) => setMaxVotes(parseInt(e.target.value) || 1)}
+                          className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">系統主題顏色 (RGB/HEX)</label>
+                        <div className="flex items-center gap-3">
+                          <input 
+                            type="color" 
+                            value={themeColor}
+                            onChange={(e) => setThemeColor(e.target.value)}
+                            className="h-11 w-14 rounded cursor-pointer border-0 p-0"
+                          />
+                          <span className="text-gray-500 font-mono">{themeColor.toUpperCase()}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+                  <h2 className="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2 border-b pb-3">
+                    <Icons.Settings className="w-5 h-5 text-gray-500" />
+                    候選人名單設定
+                  </h2>
+                  
+                  <div className="bg-yellow-50 border-l-4 border-yellow-400 p-3 mb-4">
+                    <p className="text-yellow-800 text-sm">
+                      請在下方貼上您的候選人名單，一行一位。<br/>
+                      <strong>注意：儲存名單將會【重置並清空】所有目前的計票資料！</strong>
+                    </p>
+                  </div>
+
+                  <textarea
+                    className="w-full h-[300px] p-4 border border-gray-300 rounded-lg focus:outline-none resize-y font-mono text-base"
+                    value={settingsText}
+                    onChange={(e) => setSettingsText(e.target.value)}
+                    placeholder="貼上候選人名單，一行一個..."
+                  />
+                  
+                  <div className="mt-2 text-sm text-gray-500 text-right">
+                    目前名單共 {settingsText.split('\n').filter(n => n.trim() !== '').length} 人
+                  </div>
+
+                  <div className="mt-6 flex gap-4 justify-end border-t pt-4">
+                    <button
+                      onClick={clearAllData}
+                      className="px-6 py-2.5 bg-red-100 text-red-600 hover:bg-red-200 rounded-lg transition-colors flex items-center gap-2 font-medium"
+                    >
+                      <Icons.Trash2 className="w-4 h-4" />
+                      清空計票紀錄 (保留名單)
+                    </button>
+                    <button
+                      onClick={handleSaveSettings}
+                      style={{ backgroundColor: themeColor }}
+                      className="px-6 py-2.5 text-white rounded-lg transition-opacity hover:opacity-90 font-medium shadow-md"
+                    >
+                      儲存新名單並重置計票
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </main>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
