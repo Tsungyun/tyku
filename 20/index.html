@@ -1,0 +1,1806 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>專業圖片分割與裁剪工具 (淺色高顯眼邊框版)</title>
+    <!-- 引入 Tailwind CSS 進行現代化 UI 設計 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 JSZip 用於多圖打包下載 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <style>
+        /* 淺色棋盤格背景，用於清楚顯示圖片透明區域與邊界 */
+        .checkerboard {
+            background-color: #f8fafc;
+            background-image: 
+                linear-gradient(45deg, #e2e8f0 25%, transparent 25%),
+                linear-gradient(-45deg, #e2e8f0 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #e2e8f0 75%),
+                linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
+            background-size: 20px 20px;
+            background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+        }
+
+        /* 淺色系自訂滾動條 */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* 鎖定裁剪框大小時，隱藏拖拉控制點 */
+        .hide-handles [data-handle] {
+            display: none !important;
+        }
+
+        /* 高顯眼裁剪框樣式：雙層對比邊框，無論淺色或深色圖片都清晰可見 */
+        .crop-box-visible {
+            border: 2.5px solid #059669;
+            box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.95), 0 8px 28px rgba(15, 23, 42, 0.25);
+        }
+
+        /* 控制點共用強調效果 */
+        .crop-handle-corner {
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.35), 0 0 0 1.5px #ffffff;
+        }
+        .crop-handle-edge {
+            box-shadow: 0 1px 4px rgba(15, 23, 42, 0.3), 0 0 0 1px #ffffff;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col font-sans selection:bg-emerald-200 selection:text-emerald-950">
+
+    <!-- 頂部導覽列 -->
+    <header class="border-b border-slate-200 bg-white/90 backdrop-blur px-6 py-4 flex flex-col sm:flex-row justify-between items-center gap-4 sticky top-0 z-50 shadow-sm">
+        <div class="flex items-center gap-3">
+            <div class="p-2.5 bg-emerald-50 text-emerald-600 rounded-xl border border-emerald-200 shadow-xs">
+                <!-- 剪刀圖標 SVG -->
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="9.8" x2="20" y1="8.2" y2="18.4"/><line x1="20" x2="10.8" y1="5.6" y2="14.8"/></svg>
+            </div>
+            <div>
+                <h1 class="text-xl font-bold tracking-tight text-slate-900">智慧圖片分割與裁剪系統</h1>
+                <p class="text-xs text-slate-500">淺色舒適介面・載入即顯示明顯拖曳框・支援滑鼠拖拉與手動輸入像素</p>
+            </div>
+        </div>
+        <!-- 狀態與提示容器 -->
+        <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+    </header>
+
+    <!-- 主要工作區 -->
+    <main class="flex-1 flex flex-col p-6 gap-6 overflow-y-auto max-w-[1600px] w-full mx-auto">
+        
+        <!-- 第一列：三欄式對照工作區 -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+            
+            <!-- 【左欄：上傳與歪斜旋轉面板】 -->
+            <section class="lg:col-span-3 bg-white border border-slate-200 rounded-2xl p-5 flex flex-col gap-5 shadow-sm">
+                <div class="flex items-center gap-2 pb-2.5 border-b border-slate-100">
+                    <span class="bg-emerald-100 text-emerald-700 font-bold text-xs px-2 py-0.5 rounded-md">步驟 1</span>
+                    <h2 class="text-sm font-bold text-slate-800">上傳與歪斜旋轉</h2>
+                </div>
+
+                <!-- 上傳區 -->
+                <div class="flex flex-col gap-2">
+                    <div id="drop-zone" class="border-2 border-dashed border-slate-300 hover:border-emerald-500 bg-slate-50 hover:bg-emerald-50/40 rounded-xl p-5 transition-all duration-200 cursor-pointer text-center group relative overflow-hidden">
+                        <input type="file" id="file-input" class="hidden" accept="image/*" />
+                        <div class="flex flex-col items-center gap-2 pointer-events-none">
+                            <div class="p-2.5 bg-white border border-slate-200 text-slate-600 group-hover:bg-emerald-50 group-hover:border-emerald-200 group-hover:text-emerald-600 rounded-xl shadow-xs transition-colors">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M12 12v9"/><path d="m16 16-4-4-4 4"/></svg>
+                            </div>
+                            <p class="text-xs font-semibold text-slate-700">拖曳圖片到此處，或<span class="text-emerald-600 group-hover:underline">點擊瀏覽</span></p>
+                            <p class="text-[11px] text-slate-400">支援 PNG, JPG, WEBP, GIF 等格式</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 原圖預先縮小 (先縮小再裁剪，適合超大解析度原圖) -->
+                <div class="flex flex-col gap-2.5 bg-slate-50 border border-slate-200/80 p-3.5 rounded-xl">
+                    <div class="flex justify-between items-center gap-2">
+                        <label class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-emerald-600"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" x2="21" y1="10" y2="3"/><line x1="3" x2="10" y1="21" y2="14"/></svg>
+                            <span>原圖縮小 (先縮再裁)</span>
+                        </label>
+                        <div class="flex items-center bg-white border border-slate-300 rounded-md px-1.5 py-0.5 focus-within:border-emerald-500">
+                            <input type="number" id="input-prescale-num" min="5" max="100" step="1" value="100" class="w-10 text-right text-xs font-mono font-bold text-emerald-700 focus:outline-none bg-transparent" />
+                            <span class="text-[11px] font-mono font-bold text-slate-500 ml-0.5">%</span>
+                        </div>
+                    </div>
+                    <input type="range" id="input-prescale-range" min="5" max="100" step="1" value="100" class="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-emerald-600" />
+                    <div class="grid grid-cols-4 gap-1">
+                        <button type="button" class="prescale-btn py-1 text-[10px] font-semibold bg-white border border-slate-200 text-slate-600 rounded-md hover:border-emerald-400 transition-colors" data-scale="25">25%</button>
+                        <button type="button" class="prescale-btn py-1 text-[10px] font-semibold bg-white border border-slate-200 text-slate-600 rounded-md hover:border-emerald-400 transition-colors" data-scale="50">50%</button>
+                        <button type="button" class="prescale-btn py-1 text-[10px] font-semibold bg-white border border-slate-200 text-slate-600 rounded-md hover:border-emerald-400 transition-colors" data-scale="75">75%</button>
+                        <button type="button" class="prescale-btn py-1 text-[10px] font-bold bg-emerald-50 border border-emerald-500 text-emerald-700 rounded-md transition-colors" data-scale="100">100%</button>
+                    </div>
+                    <div id="prescale-info" class="text-[10px] font-mono text-slate-500 bg-white/80 px-2 py-1 rounded border border-slate-200/70 text-center">
+                        尚未載入圖片
+                    </div>
+                </div>
+
+                <!-- 歪斜角度微調與轉向 -->
+                <div class="flex flex-col gap-3 bg-slate-50 border border-slate-200/80 p-4 rounded-xl">
+                    <div class="flex justify-between items-center">
+                        <label for="input-rotation-num" class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-emerald-600"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
+                            <span>歪斜校正與旋轉</span>
+                        </label>
+                        <!-- 可自行輸入的旋轉角度數值框 -->
+                        <div class="flex items-center bg-white border border-emerald-300 focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/20 rounded-lg px-2 py-0.5 shadow-2xs transition-all">
+                            <input type="number" id="input-rotation-num" min="-180" max="180" step="0.5" value="0.0" title="可直接輸入旋轉角度 (-180° ~ 180°)" class="w-14 bg-transparent text-xs font-mono font-bold text-emerald-700 text-right focus:outline-none" />
+                            <span class="text-xs font-mono font-bold text-emerald-600 ml-0.5 select-none">°</span>
+                        </div>
+                    </div>
+                    <div class="flex flex-col gap-1">
+                        <input type="range" id="input-rotation" min="-180" max="180" step="0.5" value="0" class="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-emerald-600" />
+                        <div class="flex justify-between text-[10px] text-slate-400 font-mono">
+                            <span>-180°</span>
+                            <span class="text-emerald-600 font-semibold">0° (原圖)</span>
+                            <span>+180°</span>
+                        </div>
+                    </div>
+
+                    <!-- 快速旋轉翻轉按鈕 -->
+                    <div class="grid grid-cols-4 gap-1.5 mt-1">
+                        <button id="btn-rotate-ccw" class="p-1.5 text-xs bg-white border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40 rounded-lg text-slate-700 transition-colors flex flex-col items-center gap-0.5 shadow-2xs" title="逆時針旋轉 90°">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><polyline points="3 3 3 8 8 8"/></svg>
+                            <span class="text-[9px] font-medium">-90°</span>
+                        </button>
+                        <button id="btn-rotate-cw" class="p-1.5 text-xs bg-white border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40 rounded-lg text-slate-700 transition-colors flex flex-col items-center gap-0.5 shadow-2xs" title="順時針旋轉 90°">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><polyline points="21 3 21 8 16 8"/></svg>
+                            <span class="text-[9px] font-medium">+90°</span>
+                        </button>
+                        <button id="btn-flip-h" class="p-1.5 text-xs bg-white border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40 rounded-lg text-slate-700 transition-colors flex flex-col items-center gap-0.5 shadow-2xs" title="水平翻轉">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M20 12H4M4 12l4-4M4 12l4 4M20 12l-4-4M20 12l-4 4"/></svg>
+                            <span class="text-[9px] font-medium">水平翻轉</span>
+                        </button>
+                        <button id="btn-reset-angle" class="p-1.5 text-xs bg-white border border-slate-200 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 rounded-lg text-slate-500 transition-colors flex flex-col items-center justify-center shadow-2xs" title="重置角度為 0°">
+                            <span class="text-[11px] font-bold">歸零</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 模式切換 -->
+                <div class="flex flex-col gap-2">
+                    <label class="text-xs font-bold text-slate-700">選擇處理工作模式</label>
+                    <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200">
+                        <button id="btn-mode-crop" class="py-2 px-2 text-xs font-bold rounded-lg transition-all duration-200 bg-emerald-600 text-white shadow-sm">
+                            精確裁剪模式
+                        </button>
+                        <button id="btn-mode-grid" class="py-2 px-2 text-xs font-semibold rounded-lg transition-all duration-200 text-slate-600 hover:text-slate-900 hover:bg-white/60">
+                            網格切圖模式
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 操作小提示 -->
+                <div class="mt-auto bg-emerald-50/70 border border-emerald-200/80 rounded-xl p-3 text-[11px] text-emerald-900 leading-relaxed">
+                    <p class="font-bold text-emerald-700 mb-1">💡 操作提示</p>
+                    <p>載入圖片後，畫面中央會立即出現<span class="font-bold">綠色裁剪邊框</span>。無論在裁剪或網格模式，都可以直接拖拉邊框限制範圍，或在右側手動輸入精確像素與切片數量。</p>
+                </div>
+            </section>
+
+            <!-- 【中欄：核心編輯與裁剪對照區】 -->
+            <section class="lg:col-span-6 bg-white border border-slate-200 rounded-2xl relative flex flex-col items-center justify-center overflow-hidden p-6 checkerboard shadow-sm min-h-[440px] lg:min-h-0">
+                
+                <!-- 無圖片時的提示畫面 -->
+                <div id="no-image-placeholder" class="flex flex-col items-center gap-3 text-slate-500 max-w-sm text-center bg-white/90 backdrop-blur-xs p-8 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="p-3.5 bg-emerald-50 rounded-2xl border border-emerald-100 text-emerald-600">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-800">等待載入圖片</h3>
+                        <p class="text-xs mt-1 text-slate-500">請從左側拖曳圖片或點擊上傳按鈕，載入後將立即顯示可拖曳的裁剪邊框。</p>
+                    </div>
+                </div>
+
+                <!-- 核心工作空間 (當圖片載入後顯示) -->
+                <div id="workspace-container" class="relative select-none hidden max-w-full max-h-full shadow-md rounded-sm">
+                    
+                    <!-- 圖片本體 -->
+                    <img id="workspace-image" class="max-w-full max-h-[62vh] object-contain pointer-events-none select-none block" alt="編輯中圖片" />
+
+                    <!-- 半透明遮罩 (裁剪與網格模式皆顯示，讓框選範圍一目了然) -->
+                    <svg id="crop-mask-svg" class="absolute inset-0 pointer-events-none w-full h-full z-10 transition-opacity duration-200">
+                        <defs>
+                            <mask id="mask-hole-def">
+                                <rect width="100%" height="100%" fill="white" />
+                                <rect id="mask-hole-rect" x="0" y="0" width="0" height="0" fill="black" />
+                            </mask>
+                        </defs>
+                        <rect width="100%" height="100%" fill="rgba(15, 23, 42, 0.45)" mask="url(#mask-hole-def)" />
+                    </svg>
+
+                    <!-- 網格模式下的輔助層 -->
+                    <div id="grid-overlay" class="absolute inset-0 z-20 pointer-events-none"></div>
+
+                    <!-- 高顯眼裁剪框 overlay (載入圖片後立即出現，裁剪與網格切圖共用此框選範圍) -->
+                    <div id="crop-overlay" class="absolute crop-box-visible z-30 cursor-move" style="display: none;">
+                        
+                        <!-- 精確裁剪模式：裁剪框內部的 3x3 九宮格輔助線 -->
+                        <div id="crop-guide-lines" class="absolute inset-0 grid grid-cols-3 grid-rows-3 pointer-events-none">
+                            <div class="border-r border-b border-white/70 border-dashed shadow-2xs"></div>
+                            <div class="border-r border-b border-white/70 border-dashed shadow-2xs"></div>
+                            <div class="border-b border-white/70 border-dashed shadow-2xs"></div>
+                            <div class="border-r border-b border-white/70 border-dashed shadow-2xs"></div>
+                            <div class="border-r border-b border-white/70 border-dashed shadow-2xs"></div>
+                            <div class="border-b border-white/70 border-dashed shadow-2xs"></div>
+                            <div class="border-r border-white/70 border-dashed shadow-2xs"></div>
+                            <div class="border-r border-white/70 border-dashed shadow-2xs"></div>
+                            <div></div>
+                        </div>
+
+                        <!-- 網格切圖模式：裁剪框內部的實際均分切片格線與編號 -->
+                        <div id="crop-grid-lines" class="absolute inset-0 pointer-events-none hidden"></div>
+
+                        <!-- 中央微淡十字移動提示 -->
+                        <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none opacity-80">
+                            <div class="w-5 h-5 rounded-full bg-emerald-600/80 border-2 border-white flex items-center justify-center shadow">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 9 2 12 5 15"/><polyline points="9 5 12 2 15 5"/><polyline points="15 19 12 22 9 19"/><polyline points="19 9 22 12 19 15"/><line x1="2" x2="22" y1="12" y2="12"/><line x1="12" x2="12" y1="2" y2="22"/></svg>
+                            </div>
+                        </div>
+
+                        <!-- 當前尺寸顯示標籤 (高對比膠囊標籤) -->
+                        <div id="overlay-size-badge" class="absolute -top-8 left-0 bg-emerald-600 text-white text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full shadow-md border border-white pointer-events-none select-none whitespace-nowrap">
+                            300 × 300 px
+                        </div>
+
+                        <!-- 四條隱形加寬感應邊界，讓滑鼠貼近邊緣就能輕鬆拉動 -->
+                        <div data-handle="t" class="absolute -top-2 left-3 right-3 h-4 cursor-ns-resize z-30"></div>
+                        <div data-handle="b" class="absolute -bottom-2 left-3 right-3 h-4 cursor-ns-resize z-30"></div>
+                        <div data-handle="l" class="absolute top-3 bottom-3 -left-2 w-4 cursor-ew-resize z-30"></div>
+                        <div data-handle="r" class="absolute top-3 bottom-3 -right-2 w-4 cursor-ew-resize z-30"></div>
+
+                        <!-- 4 個明顯的大型角落縮放控制點 -->
+                        <div data-handle="tl" title="拖曳調整大小" class="crop-handle-corner absolute w-4 h-4 bg-emerald-600 border-2 border-white rounded-sm -top-2 -left-2 cursor-nwse-resize hover:scale-125 hover:bg-emerald-500 transition-transform z-40"></div>
+                        <div data-handle="tr" title="拖曳調整大小" class="crop-handle-corner absolute w-4 h-4 bg-emerald-600 border-2 border-white rounded-sm -top-2 -right-2 cursor-nesw-resize hover:scale-125 hover:bg-emerald-500 transition-transform z-40"></div>
+                        <div data-handle="br" title="拖曳調整大小" class="crop-handle-corner absolute w-4 h-4 bg-emerald-600 border-2 border-white rounded-sm -bottom-2 -right-2 cursor-nwse-resize hover:scale-125 hover:bg-emerald-500 transition-transform z-40"></div>
+                        <div data-handle="bl" title="拖曳調整大小" class="crop-handle-corner absolute w-4 h-4 bg-emerald-600 border-2 border-white rounded-sm -bottom-2 -left-2 cursor-nesw-resize hover:scale-125 hover:bg-emerald-500 transition-transform z-40"></div>
+
+                        <!-- 4 個明顯的邊緣膠囊型拉把 -->
+                        <div data-handle="t" title="上下拉動調整高度" class="crop-handle-edge absolute w-8 h-2.5 bg-white border-2 border-emerald-600 rounded-full -top-1.5 left-1/2 -translate-x-1/2 cursor-ns-resize hover:scale-110 hover:bg-emerald-50 transition-transform z-40"></div>
+                        <div data-handle="b" title="上下拉動調整高度" class="crop-handle-edge absolute w-8 h-2.5 bg-white border-2 border-emerald-600 rounded-full -bottom-1.5 left-1/2 -translate-x-1/2 cursor-ns-resize hover:scale-110 hover:bg-emerald-50 transition-transform z-40"></div>
+                        <div data-handle="l" title="左右拉動調整寬度" class="crop-handle-edge absolute w-2.5 h-8 bg-white border-2 border-emerald-600 rounded-full top-1/2 -left-1.5 -translate-y-1/2 cursor-ew-resize hover:scale-110 hover:bg-emerald-50 transition-transform z-40"></div>
+                        <div data-handle="r" title="左右拉動調整寬度" class="crop-handle-edge absolute w-2.5 h-8 bg-white border-2 border-emerald-600 rounded-full top-1/2 -right-1.5 -translate-y-1/2 cursor-ew-resize hover:scale-110 hover:bg-emerald-50 transition-transform z-40"></div>
+                    </div>
+
+                </div>
+
+            </section>
+
+            <!-- 【右欄：選項與智慧鎖定控制台】 -->
+            <section id="side-control-panel" class="lg:col-span-3 bg-white border border-slate-200 rounded-2xl p-5 flex flex-col gap-4 shadow-sm justify-between">
+                
+                <div class="flex items-center gap-2 pb-2.5 border-b border-slate-100">
+                    <div class="p-1.5 bg-emerald-50 text-emerald-600 rounded-lg border border-emerald-100">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="4" x2="4" y1="21" y2="14"/><line x1="4" x2="4" y1="10" y2="3"/><line x1="12" x2="12" y1="21" y2="12"/><line x1="12" x2="12" y1="8" y2="3"/><line x1="20" x2="20" y1="21" y2="16"/><line x1="20" x2="20" y1="12" y2="3"/><line x1="2" x2="6" y1="14" y2="14"/><line x1="10" x2="14" y1="8" y2="8"/><line x1="18" x2="22" y1="16" y2="16"/></svg>
+                    </div>
+                    <h3 class="text-sm font-bold text-slate-800">設定與鎖定控制面板</h3>
+                    <span class="text-[11px] text-slate-500 font-mono ml-auto bg-slate-100 px-2 py-0.5 rounded-md" id="img-info-badge">未載入圖片</span>
+                </div>
+
+                <!-- 1. 寬高像素手動輸入設定 -->
+                <div class="flex flex-col gap-2">
+                    <div class="flex justify-between items-center">
+                        <span class="text-xs text-slate-700 font-bold" id="size-label-mode">裁剪目標像素大小</span>
+                        <span class="text-[10px] text-slate-400">可手動輸入或直接拖拉</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div class="bg-slate-50 border border-slate-300 rounded-xl p-2.5 flex flex-col focus-within:bg-white focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/20 transition-all">
+                            <span class="text-[10px] font-semibold text-slate-500">寬度 (Width px)</span>
+                            <input type="number" id="side-input-w" value="300" min="10" class="bg-transparent text-base font-bold text-slate-900 font-mono focus:outline-none w-full mt-0.5" />
+                        </div>
+                        <div class="bg-slate-50 border border-slate-300 rounded-xl p-2.5 flex flex-col focus-within:bg-white focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/20 transition-all">
+                            <span class="text-[10px] font-semibold text-slate-500">高度 (Height px)</span>
+                            <input type="number" id="side-input-h" value="300" min="10" class="bg-transparent text-base font-bold text-slate-900 font-mono focus:outline-none w-full mt-0.5" />
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. 核心鎖定選項 -->
+                <div class="flex flex-col gap-2.5 bg-slate-50 p-3.5 rounded-xl border border-slate-200/80">
+                    <span class="text-[11px] text-slate-500 font-bold uppercase tracking-wider">鎖定控制開關</span>
+                    
+                    <!-- 鎖定寬高比例 -->
+                    <label class="flex items-start gap-2.5 cursor-pointer group">
+                        <input type="checkbox" id="side-check-lock-ratio" class="mt-0.5 w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer accent-emerald-600" />
+                        <div class="flex flex-col select-none">
+                            <span class="text-xs text-slate-800 font-semibold group-hover:text-emerald-700 transition-colors">鎖定寬高比例</span>
+                            <span class="text-[10px] text-slate-500">拖拉或輸入時強制維持固定比例</span>
+                        </div>
+                    </label>
+
+                    <!-- 換圖保留尺寸 -->
+                    <label class="flex items-start gap-2.5 cursor-pointer group">
+                        <input type="checkbox" id="check-persist-dimensions" checked class="mt-0.5 w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer accent-emerald-600" />
+                        <div class="flex flex-col select-none">
+                            <span class="text-xs text-slate-800 font-semibold group-hover:text-emerald-700 transition-colors">換圖時保留此尺寸</span>
+                            <span class="text-[10px] text-emerald-600 font-medium">鎖定：上傳新圖不用每次重設</span>
+                        </div>
+                    </label>
+
+                    <!-- 固定裁剪框大小 -->
+                    <label id="wrapper-lock-box-size" class="flex items-start gap-2.5 cursor-pointer group">
+                        <input type="checkbox" id="check-lock-box-size" class="mt-0.5 w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer accent-emerald-600" />
+                        <div class="flex flex-col select-none">
+                            <span class="text-xs text-slate-800 font-semibold group-hover:text-emerald-700 transition-colors">固定裁剪框大小</span>
+                            <span class="text-[10px] text-slate-500">隱藏控制點，僅允許移動位置</span>
+                        </div>
+                    </label>
+                </div>
+
+                <!-- 3. 預設尺寸快速按鈕 (精確裁剪模式顯示) -->
+                <div id="side-presets-area" class="flex flex-col gap-1.5">
+                    <div class="flex justify-between items-center">
+                        <span class="text-xs text-slate-700 font-bold">快速尺寸套用</span>
+                        <button id="btn-reset-crop" class="text-[11px] font-semibold text-rose-500 hover:text-rose-600 hover:underline">重置範圍</button>
+                    </div>
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <button class="preset-btn px-2 py-1.5 text-[11px] font-medium bg-slate-50 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-300 border border-slate-200 rounded-lg text-slate-700 transition-colors" data-w="1080" data-h="1080">1:1 正方形</button>
+                        <button class="preset-btn px-2 py-1.5 text-[11px] font-medium bg-slate-50 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-300 border border-slate-200 rounded-lg text-slate-700 transition-colors" data-w="1920" data-h="1080">16:9 影片</button>
+                        <button class="preset-btn px-2 py-1.5 text-[11px] font-medium bg-slate-50 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-300 border border-slate-200 rounded-lg text-slate-700 transition-colors" data-w="1080" data-h="1920">9:16 限動</button>
+                        <button class="preset-btn px-2 py-1.5 text-[11px] font-medium bg-slate-50 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-300 border border-slate-200 rounded-lg text-slate-700 transition-colors" data-w="800" data-h="800">社群頭像</button>
+                    </div>
+                </div>
+
+                <!-- 網格模式設定 (切換到網格切圖時顯示，可自訂水平與垂直切片數) -->
+                <div id="side-grid-area" class="hidden flex flex-col gap-2.5 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                    <div class="flex justify-between items-center">
+                        <span class="text-xs text-slate-700 font-bold">切片數量設定 (欄 × 列)</span>
+                        <button id="btn-reset-grid-box" class="text-[11px] font-semibold text-rose-500 hover:text-rose-600 hover:underline">重置範圍</button>
+                    </div>
+                    <!-- 水平幾片 / 垂直幾片 輸入框 -->
+                    <div class="grid grid-cols-2 gap-2">
+                        <div class="bg-white border border-slate-300 rounded-lg p-2 flex flex-col focus-within:border-teal-500 focus-within:ring-2 focus-within:ring-teal-500/20 transition-all">
+                            <span class="text-[10px] font-semibold text-slate-500">水平切幾片 (欄)</span>
+                            <input type="number" id="input-grid-cols" value="3" min="1" max="20" class="bg-transparent text-sm font-bold text-slate-900 font-mono focus:outline-none w-full mt-0.5" />
+                        </div>
+                        <div class="bg-white border border-slate-300 rounded-lg p-2 flex flex-col focus-within:border-teal-500 focus-within:ring-2 focus-within:ring-teal-500/20 transition-all">
+                            <span class="text-[10px] font-semibold text-slate-500">垂直切幾片 (列)</span>
+                            <input type="number" id="input-grid-rows" value="3" min="1" max="20" class="bg-transparent text-sm font-bold text-slate-900 font-mono focus:outline-none w-full mt-0.5" />
+                        </div>
+                    </div>
+                    <!-- 常用網格快速套用 -->
+                    <div class="grid grid-cols-4 gap-1">
+                        <button type="button" class="grid-preset-btn py-1 text-[10px] font-semibold bg-white border border-slate-200 text-slate-600 rounded-md hover:border-teal-500 hover:text-teal-700 transition-colors" data-cols="2" data-rows="2">2 × 2</button>
+                        <button type="button" class="grid-preset-btn py-1 text-[10px] font-bold bg-teal-50 border border-teal-500 text-teal-700 rounded-md transition-colors" data-cols="3" data-rows="3">3 × 3</button>
+                        <button type="button" class="grid-preset-btn py-1 text-[10px] font-semibold bg-white border border-slate-200 text-slate-600 rounded-md hover:border-teal-500 hover:text-teal-700 transition-colors" data-cols="3" data-rows="1">橫 3 張</button>
+                        <button type="button" class="grid-preset-btn py-1 text-[10px] font-semibold bg-white border border-slate-200 text-slate-600 rounded-md hover:border-teal-500 hover:text-teal-700 transition-colors" data-cols="1" data-rows="3">直 3 張</button>
+                    </div>
+                    <!-- 範圍與總數統計 -->
+                    <div class="text-[11px] text-slate-600 flex flex-col gap-1 pt-1 border-t border-slate-200">
+                        <div class="flex justify-between"><span>框選總範圍：</span><span id="grid-range-info" class="font-mono font-bold text-slate-800">0 × 0 px</span></div>
+                        <div class="flex justify-between"><span>總切片數量：</span><span id="grid-total-count" class="font-bold text-teal-600">9 張小圖</span></div>
+                    </div>
+                </div>
+
+                <!-- 3.5 輸出尺寸縮小 (先裁剪再縮小) -->
+                <div class="flex flex-col gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200/80">
+                    <div class="flex justify-between items-center gap-2">
+                        <span class="text-xs text-slate-700 font-bold">輸出縮小 (先裁再縮)</span>
+                        <div class="flex items-center bg-white border border-slate-300 rounded-md px-1.5 py-0.5 focus-within:border-emerald-500">
+                            <input type="number" id="input-outscale-num" min="5" max="100" step="1" value="100" class="w-10 text-right text-xs font-mono font-bold text-emerald-700 focus:outline-none bg-transparent" />
+                            <span class="text-[11px] font-mono font-bold text-slate-500 ml-0.5">%</span>
+                        </div>
+                    </div>
+                    <input type="range" id="input-outscale-range" min="5" max="100" step="1" value="100" class="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-emerald-600" />
+                    <div class="grid grid-cols-4 gap-1">
+                        <button type="button" class="outscale-btn py-1 text-[10px] font-semibold bg-white border border-slate-200 text-slate-600 rounded-md hover:border-emerald-400 transition-colors" data-scale="25">25%</button>
+                        <button type="button" class="outscale-btn py-1 text-[10px] font-semibold bg-white border border-slate-200 text-slate-600 rounded-md hover:border-emerald-400 transition-colors" data-scale="50">50%</button>
+                        <button type="button" class="outscale-btn py-1 text-[10px] font-semibold bg-white border border-slate-200 text-slate-600 rounded-md hover:border-emerald-400 transition-colors" data-scale="75">75%</button>
+                        <button type="button" class="outscale-btn py-1 text-[10px] font-bold bg-emerald-50 border border-emerald-500 text-emerald-700 rounded-md transition-colors" data-scale="100">100%</button>
+                    </div>
+                    <div id="outscale-info" class="text-[10px] font-mono font-semibold text-emerald-700 bg-emerald-50/70 px-2 py-1 rounded border border-emerald-200/70 text-center">
+                        最終輸出：等待載入圖片
+                    </div>
+                </div>
+
+                <!-- 4. 副檔名與匯出設定 -->
+                <div class="flex flex-col gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200/80">
+                    <span class="text-xs text-slate-700 font-bold">匯出檔案副檔名</span>
+                    <div class="grid grid-cols-4 gap-1.5">
+                        <button class="format-btn px-1 py-1.5 text-xs bg-emerald-50 border border-emerald-500 text-emerald-700 font-bold rounded-lg transition-colors" data-format="image/jpeg">JPG</button>
+                        <button class="format-btn px-1 py-1.5 text-xs bg-white border border-slate-200 text-slate-600 font-medium rounded-lg transition-colors hover:border-slate-300" data-format="image/png">PNG</button>
+                        <button class="format-btn px-1 py-1.5 text-xs bg-white border border-slate-200 text-slate-600 font-medium rounded-lg transition-colors hover:border-slate-300" data-format="image/webp">WEBP</button>
+                        <button class="format-btn px-1 py-1.5 text-xs bg-white border border-slate-200 text-slate-600 font-medium rounded-lg transition-colors hover:border-slate-300" data-format="image/gif">GIF</button>
+                    </div>
+                    <!-- 壓縮品質調控條 -->
+                    <div id="jpeg-quality-wrapper" class="flex flex-col gap-1 mt-1">
+                        <div class="flex justify-between text-[11px] text-slate-500 font-medium">
+                            <span>壓縮畫質</span>
+                            <span id="quality-val" class="font-mono text-emerald-700 font-bold">90%</span>
+                        </div>
+                        <input type="range" id="input-quality" min="10" max="100" value="90" class="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-emerald-600" />
+                    </div>
+                </div>
+
+                <!-- 5. 匯出動作按鈕 -->
+                <div class="flex flex-col gap-1.5">
+                    <button id="btn-action-crop" class="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl transition-all shadow-md shadow-emerald-600/20 hover:shadow-emerald-600/30 active:scale-[0.98] flex items-center justify-center gap-2 text-xs">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>
+                        <span>裁切並下載單張圖片</span>
+                    </button>
+                    <button id="btn-action-grid" class="hidden w-full py-3 bg-teal-600 hover:bg-teal-500 text-white font-bold rounded-xl transition-all shadow-md shadow-teal-600/20 hover:shadow-teal-600/30 active:scale-[0.98] flex items-center justify-center gap-2 text-xs">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+                        <span>打包下載所有切片 (ZIP)</span>
+                    </button>
+                </div>
+
+            </section>
+
+        </div>
+
+        <!-- 第二列：實時預覽輸出結果 -->
+        <section id="preview-panel" class="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col gap-3 min-h-[165px] shadow-sm">
+            <div class="flex justify-between items-center">
+                <div class="flex items-center gap-2">
+                    <div class="w-2.5 h-2.5 bg-emerald-500 rounded-full animate-pulse"></div>
+                    <h3 class="text-sm font-bold text-slate-800">實時分割結果與預覽</h3>
+                </div>
+                <p class="text-[11px] text-slate-500" id="preview-desc-badge">點擊下方預覽縮圖，即可直接「單張下載」</p>
+            </div>
+            <!-- 預覽容器 -->
+            <div id="preview-container" class="flex-1 overflow-x-auto overflow-y-hidden flex gap-4 items-center p-3 checkerboard rounded-xl border border-slate-200">
+                <div class="text-xs text-slate-500 w-full text-center py-6 bg-white/70 rounded-lg">
+                    請由上方載入圖片，預覽切圖結果將即時更新於此處。
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 自訂確認視窗 Modal (用於取代瀏覽器原生 confirm，避免大量切片時直接卡死) -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
+        <div class="bg-white border border-slate-200 rounded-2xl shadow-xl max-w-sm w-full p-6 flex flex-col gap-4">
+            <div class="flex items-center gap-3">
+                <div class="p-2.5 bg-amber-50 text-amber-600 rounded-xl border border-amber-200">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" x2="12" y1="9" y2="13"/><line x1="12" x2="12.01" y1="17" y2="17"/></svg>
+                </div>
+                <h4 class="text-base font-bold text-slate-900">大量切片確認</h4>
+            </div>
+            <p id="confirm-modal-text" class="text-xs text-slate-600 leading-relaxed"></p>
+            <div class="flex justify-end gap-2 mt-1">
+                <button id="btn-modal-cancel" class="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors">取消</button>
+                <button id="btn-modal-confirm" class="px-4 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 rounded-xl shadow-sm transition-colors">繼續打包下載</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 全域隱藏式 Canvas 用於圖片剪裁導出 -->
+    <canvas id="export-canvas" class="hidden"></canvas>
+
+    <!-- 專屬版權宣告頁尾 (乾淨、單行設計) -->
+    <div class="text-center text-gray-400 text-sm mt-8 mb-4 tracking-wider">
+        &copy; 谷宗芸老師設計 / AI 輔助生成
+    </div>
+
+    <!-- JavaScript 核心邏輯 -->
+    <script>
+        // --- 狀態管理 ---
+        const state = {
+            imageLoaded: false,
+            rawImage: null,          // 原始未經旋轉處理的 Image 對象
+            srcImage: null,          // 當前已進行旋轉/鏡像處理後的 Canvas 畫布對象
+            originalFilename: 'image',
+            naturalWidth: 0,
+            naturalHeight: 0,
+            scale: 1,                // 網頁縮放顯示比例 (CSS pixels / 原始像素)
+
+            // 工作模式: 'crop' (精確單張裁剪) | 'grid' (框選範圍網格切割)
+            mode: 'crop',
+
+            // 共用範圍裁剪框狀態 (原始真實圖片像素座標，精確裁剪與網格切圖皆使用此框選範圍)
+            cropX: 0,
+            cropY: 0,
+            cropW: 300,
+            cropH: 300,
+            aspectLocked: false,
+            lockRatio: 1,
+            hasCustomSize: false,    // 記錄使用者是否已自訂過尺寸
+
+            // 網格切割數量狀態 (在裁剪框範圍內均分切片，避免零碎邊角)
+            gridCols: 3,             // 水平切幾片 (欄)
+            gridRows: 3,             // 垂直切幾片 (列)
+
+            // 旋轉與歪斜校正狀態
+            rotation: 0,
+            flipH: false,
+            flipV: false,
+
+            // 圖片百分比縮小狀態
+            preScale: 100,           // 先縮小再裁剪：原圖縮放百分比 (5 ~ 100)
+            outputScale: 100,        // 先裁剪再縮小：輸出縮放百分比 (5 ~ 100)
+
+            // 輸出格式與品質 (預設 JPG)
+            outputFormat: 'image/jpeg',
+            jpegQuality: 0.9,
+
+            // 智慧鎖定選項
+            persistDimensions: true,
+            lockBoxSize: false,
+
+            // 滑鼠與觸控拖曳狀態
+            isDragging: false,
+            isResizing: false,
+            dragStartPos: { x: 0, y: 0 },
+            dragStartCrop: { x: 0, y: 0, w: 0, h: 0 },
+            activeHandle: null
+        };
+
+        // --- DOM 節點快取 ---
+        const DOM = {
+            dropZone: document.getElementById('drop-zone'),
+            fileInput: document.getElementById('file-input'),
+            btnModeCrop: document.getElementById('btn-mode-crop'),
+            btnModeGrid: document.getElementById('btn-mode-grid'),
+            imgInfoBadge: document.getElementById('img-info-badge'),
+            
+            sideInputW: document.getElementById('side-input-w'),
+            sideInputH: document.getElementById('side-input-h'),
+            sideCheckLockRatio: document.getElementById('side-check-lock-ratio'),
+            checkPersistDimensions: document.getElementById('check-persist-dimensions'),
+            checkLockBoxSize: document.getElementById('check-lock-box-size'),
+            btnResetCrop: document.getElementById('btn-reset-crop'),
+            sidePresetsArea: document.getElementById('side-presets-area'),
+            sideGridArea: document.getElementById('side-grid-area'),
+            wrapperLockBoxSize: document.getElementById('wrapper-lock-box-size'),
+            sizeLabelMode: document.getElementById('size-label-mode'),
+
+            inputRotation: document.getElementById('input-rotation'),
+            inputRotationNum: document.getElementById('input-rotation-num'),
+            btnRotateCw: document.getElementById('btn-rotate-cw'),
+            btnRotateCcw: document.getElementById('btn-rotate-ccw'),
+            btnFlipH: document.getElementById('btn-flip-h'),
+            btnResetAngle: document.getElementById('btn-reset-angle'),
+
+            inputPrescaleNum: document.getElementById('input-prescale-num'),
+            inputPrescaleRange: document.getElementById('input-prescale-range'),
+            prescaleInfo: document.getElementById('prescale-info'),
+            inputOutscaleNum: document.getElementById('input-outscale-num'),
+            inputOutscaleRange: document.getElementById('input-outscale-range'),
+            outscaleInfo: document.getElementById('outscale-info'),
+            
+            inputGridCols: document.getElementById('input-grid-cols'),
+            inputGridRows: document.getElementById('input-grid-rows'),
+            btnResetGridBox: document.getElementById('btn-reset-grid-box'),
+            gridRangeInfo: document.getElementById('grid-range-info'),
+            gridTotalCount: document.getElementById('grid-total-count'),
+            
+            jpegQualityWrapper: document.getElementById('jpeg-quality-wrapper'),
+            qualityVal: document.getElementById('quality-val'),
+            inputQuality: document.getElementById('input-quality'),
+            
+            btnActionCrop: document.getElementById('btn-action-crop'),
+            btnActionGrid: document.getElementById('btn-action-grid'),
+            
+            noImagePlaceholder: document.getElementById('no-image-placeholder'),
+            workspaceContainer: document.getElementById('workspace-container'),
+            workspaceImage: document.getElementById('workspace-image'),
+            cropMaskSvg: document.getElementById('crop-mask-svg'),
+            maskHoleRect: document.getElementById('mask-hole-rect'),
+            gridOverlay: document.getElementById('grid-overlay'),
+            cropOverlay: document.getElementById('crop-overlay'),
+            cropGuideLines: document.getElementById('crop-guide-lines'),
+            cropGridLines: document.getElementById('crop-grid-lines'),
+            overlaySizeBadge: document.getElementById('overlay-size-badge'),
+            
+            previewContainer: document.getElementById('preview-container'),
+            toastContainer: document.getElementById('toast-container'),
+            exportCanvas: document.getElementById('export-canvas'),
+
+            confirmModal: document.getElementById('confirm-modal'),
+            confirmModalText: document.getElementById('confirm-modal-text'),
+            btnModalCancel: document.getElementById('btn-modal-cancel'),
+            btnModalConfirm: document.getElementById('btn-modal-confirm')
+        };
+
+        // --- Toast 通知提示 (淺色高質感樣式) ---
+        function showToast(message, type = 'success') {
+            const toast = document.createElement('div');
+            toast.className = `flex items-center gap-2 px-4 py-3 rounded-xl border shadow-lg backdrop-blur text-xs font-semibold pointer-events-auto transition-all duration-300 ${
+                type === 'success' 
+                    ? 'bg-white/95 border-emerald-200 text-emerald-800 shadow-emerald-900/5' 
+                    : 'bg-white/95 border-rose-200 text-rose-700 shadow-rose-900/5'
+            }`;
+            
+            const icon = type === 'success' 
+                ? `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="text-emerald-600 shrink-0"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>`
+                : `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="text-rose-500 shrink-0"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" x2="12" y1="9" y2="13"/><line x1="12" x2="12.01" y1="17" y2="17"/></svg>`;
+            
+            toast.innerHTML = `${icon}<span>${message}</span>`;
+            DOM.toastContainer.appendChild(toast);
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', '-translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // --- 自訂確認 Modal 封裝 ---
+        function showConfirmModal(message) {
+            return new Promise((resolve) => {
+                DOM.confirmModalText.innerText = message;
+                DOM.confirmModal.classList.remove('hidden');
+                DOM.confirmModal.classList.add('flex');
+
+                const cleanup = (result) => {
+                    DOM.confirmModal.classList.add('hidden');
+                    DOM.confirmModal.classList.remove('flex');
+                    DOM.btnModalCancel.removeEventListener('click', onCancel);
+                    DOM.btnModalConfirm.removeEventListener('click', onConfirm);
+                    resolve(result);
+                };
+
+                const onCancel = () => cleanup(false);
+                const onConfirm = () => cleanup(true);
+
+                DOM.btnModalCancel.addEventListener('click', onCancel);
+                DOM.btnModalConfirm.addEventListener('click', onConfirm);
+            });
+        }
+
+        // --- 核心初始化 ---
+        function initApp() {
+            setupEventListeners();
+            resetState();
+
+            DOM.checkPersistDimensions.checked = state.persistDimensions;
+            DOM.checkLockBoxSize.checked = state.lockBoxSize;
+        }
+
+        function resetState() {
+            state.imageLoaded = false;
+            state.rawImage = null;
+            state.srcImage = null;
+            state.originalFilename = 'image';
+            state.naturalWidth = 0;
+            state.naturalHeight = 0;
+            state.scale = 1;
+            
+            DOM.noImagePlaceholder.classList.remove('hidden');
+            DOM.workspaceContainer.classList.add('hidden');
+            DOM.imgInfoBadge.innerText = '未載入圖片';
+            DOM.prescaleInfo.innerText = '尚未載入圖片';
+            DOM.outscaleInfo.innerText = '最終輸出：等待載入圖片';
+            updatePreview();
+        }
+
+        // --- 同步縮小百分比按鈕高亮與數值顯示 ---
+        let preScaleTimer = null;
+
+        function syncScaleButtons(selector, activeVal) {
+            document.querySelectorAll(selector).forEach(btn => {
+                const val = parseInt(btn.dataset.scale);
+                if (val === activeVal) {
+                    btn.className = `${selector.replace('.', '')} py-1 text-[10px] font-bold bg-emerald-50 border border-emerald-500 text-emerald-700 rounded-md transition-colors`;
+                } else {
+                    btn.className = `${selector.replace('.', '')} py-1 text-[10px] font-semibold bg-white border border-slate-200 text-slate-600 rounded-md hover:border-emerald-400 transition-colors`;
+                }
+            });
+        }
+
+        function setPreScale(val, immediate = false) {
+            const clamped = Math.max(5, Math.min(100, Math.round(val)));
+            state.preScale = clamped;
+            DOM.inputPrescaleRange.value = clamped;
+            DOM.inputPrescaleNum.value = clamped;
+            syncScaleButtons('.prescale-btn', clamped);
+
+            if (!state.rawImage) return;
+
+            const targetW = Math.max(1, Math.round(state.rawImage.width * (clamped / 100)));
+            const targetH = Math.max(1, Math.round(state.rawImage.height * (clamped / 100)));
+            DOM.prescaleInfo.innerText = clamped < 100
+                ? `原圖 ${state.rawImage.width}×${state.rawImage.height} → ${targetW}×${targetH} px`
+                : `原圖尺寸：${state.rawImage.width} × ${state.rawImage.height} px (100%)`;
+
+            clearTimeout(preScaleTimer);
+            if (immediate) {
+                processRotatedImage();
+            } else {
+                // 針對超大圖片拖曳滑桿時加上輕量防抖，避免畫面卡頓
+                preScaleTimer = setTimeout(() => {
+                    processRotatedImage();
+                }, 90);
+            }
+        }
+
+        function setOutputScale(val) {
+            const clamped = Math.max(5, Math.min(100, Math.round(val)));
+            state.outputScale = clamped;
+            DOM.inputOutscaleRange.value = clamped;
+            DOM.inputOutscaleNum.value = clamped;
+            syncScaleButtons('.outscale-btn', clamped);
+            updateOutscaleInfo();
+            if (state.imageLoaded) {
+                updatePreview();
+            }
+        }
+
+        function updateOutscaleInfo() {
+            if (!state.imageLoaded) {
+                DOM.outscaleInfo.innerText = '最終輸出：等待載入圖片';
+                return;
+            }
+            const baseW = state.mode === 'crop' ? state.cropW : Math.max(1, Math.round(state.cropW / state.gridCols));
+            const baseH = state.mode === 'crop' ? state.cropH : Math.max(1, Math.round(state.cropH / state.gridRows));
+            const outW = Math.max(1, Math.round(baseW * (state.outputScale / 100)));
+            const outH = Math.max(1, Math.round(baseH * (state.outputScale / 100)));
+            const prefix = state.mode === 'crop' ? '最終輸出' : '每片輸出';
+            DOM.outscaleInfo.innerText = state.outputScale < 100
+                ? `${prefix}：${baseW}×${baseH} → ${outW} × ${outH} px`
+                : `${prefix}：${outW} × ${outH} px (100%)`;
+        }
+
+        // --- 同步右側寬高輸入框 (裁剪模式顯示總寬高，網格模式顯示每片寬高) ---
+        function syncSizeInputs() {
+            if (state.mode === 'crop') {
+                DOM.sideInputW.value = state.cropW;
+                DOM.sideInputH.value = state.cropH;
+            } else {
+                DOM.sideInputW.value = Math.max(1, Math.round(state.cropW / state.gridCols));
+                DOM.sideInputH.value = Math.max(1, Math.round(state.cropH / state.gridRows));
+            }
+        }
+
+        // --- 同步常用網格快速按鈕高亮 ---
+        function syncGridPresetButtons() {
+            document.querySelectorAll('.grid-preset-btn').forEach(btn => {
+                const c = parseInt(btn.dataset.cols);
+                const r = parseInt(btn.dataset.rows);
+                if (c === state.gridCols && r === state.gridRows) {
+                    btn.className = 'grid-preset-btn py-1 text-[10px] font-bold bg-teal-50 border border-teal-500 text-teal-700 rounded-md transition-colors';
+                } else {
+                    btn.className = 'grid-preset-btn py-1 text-[10px] font-semibold bg-white border border-slate-200 text-slate-600 rounded-md hover:border-teal-500 hover:text-teal-700 transition-colors';
+                }
+            });
+        }
+
+        // --- 重置預設裁剪範圍 (居中 75% 顯眼範圍) ---
+        function initCropDefaults() {
+            if (!state.imageLoaded) return;
+            const defaultW = Math.max(10, Math.round(state.naturalWidth * 0.75));
+            const defaultH = Math.max(10, Math.round(state.naturalHeight * 0.75));
+            state.cropW = defaultW;
+            state.cropH = defaultH;
+            state.cropX = Math.round((state.naturalWidth - defaultW) / 2);
+            state.cropY = Math.round((state.naturalHeight - defaultH) / 2);
+            syncSizeInputs();
+            if (state.aspectLocked) {
+                state.lockRatio = state.cropW / state.cropH;
+            }
+        }
+
+        // --- 監聽事件綁定 ---
+        function setupEventListeners() {
+            // 全視窗防呆：防止圖片拖到上傳框外面時被瀏覽器直接開啟，並支援拖曳至頁面任意處載入
+            window.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'copy';
+            }, false);
+
+            window.addEventListener('drop', (e) => {
+                e.preventDefault();
+                const files = e.dataTransfer && e.dataTransfer.files;
+                if (files && files.length > 0) {
+                    handleFile(files[0]);
+                }
+            }, false);
+
+            // 拖曳上傳區互動
+            ['dragenter', 'dragover'].forEach(eventName => {
+                DOM.dropZone.addEventListener(eventName, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    DOM.dropZone.classList.add('border-emerald-500', 'bg-emerald-50');
+                }, false);
+            });
+
+            ['dragleave', 'drop'].forEach(eventName => {
+                DOM.dropZone.addEventListener(eventName, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    DOM.dropZone.classList.remove('border-emerald-500', 'bg-emerald-50');
+                }, false);
+            });
+
+            DOM.dropZone.addEventListener('drop', (e) => {
+                const files = e.dataTransfer && e.dataTransfer.files;
+                if (files && files.length > 0) handleFile(files[0]);
+            });
+
+            DOM.dropZone.addEventListener('click', () => DOM.fileInput.click());
+            DOM.fileInput.addEventListener('change', (e) => {
+                if (e.target.files.length > 0) {
+                    handleFile(e.target.files[0]);
+                    e.target.value = ''; // 允許重複上傳同檔名圖片
+                }
+            });
+
+            // 工作模式切換
+            DOM.btnModeCrop.addEventListener('click', () => setMode('crop'));
+            DOM.btnModeGrid.addEventListener('click', () => setMode('grid'));
+
+            // 手動輸入寬高像素：支援即時更新與離開欄位時自動校正邊界
+            DOM.sideInputW.addEventListener('input', (e) => handleSizeInput(e, false));
+            DOM.sideInputH.addEventListener('input', (e) => handleSizeInput(e, false));
+            DOM.sideInputW.addEventListener('blur', (e) => handleSizeInput(e, true));
+            DOM.sideInputH.addEventListener('blur', (e) => handleSizeInput(e, true));
+
+            // 鎖定寬高比例
+            DOM.sideCheckLockRatio.addEventListener('change', (e) => {
+                state.aspectLocked = e.target.checked;
+                if (state.aspectLocked && state.cropH > 0) {
+                    state.lockRatio = state.cropW / state.cropH;
+                }
+                updateWorkspace();
+            });
+
+            // 換圖時保留尺寸
+            DOM.checkPersistDimensions.addEventListener('change', (e) => {
+                state.persistDimensions = e.target.checked;
+                showToast(state.persistDimensions ? '已開啟換圖保留尺寸' : '已關閉換圖保留尺寸');
+            });
+
+            // 固定裁剪框大小 (隱藏拖拉控制點，只允許移動位置)
+            DOM.checkLockBoxSize.addEventListener('change', (e) => {
+                state.lockBoxSize = e.target.checked;
+                if (state.lockBoxSize) {
+                    DOM.cropOverlay.classList.add('hide-handles');
+                    showToast('已固定裁剪框大小，現在只能移動位置');
+                } else {
+                    DOM.cropOverlay.classList.remove('hide-handles');
+                    showToast('已解鎖裁剪框大小，可直接拖曳邊框縮放');
+                }
+            });
+
+            // 歪斜角度調整（滑桿與手動輸入雙向同步）
+            DOM.inputRotation.addEventListener('input', (e) => {
+                state.rotation = parseFloat(e.target.value) || 0;
+                DOM.inputRotationNum.value = state.rotation.toFixed(1);
+                processRotatedImage();
+            });
+
+            // 手動輸入旋轉角度數值
+            DOM.inputRotationNum.addEventListener('input', (e) => {
+                const raw = e.target.value.trim();
+                // 使用者剛清空或正在輸入負號時，先不強制覆寫輸入框
+                if (raw === '' || raw === '-' || raw === '.') return;
+
+                let val = parseFloat(raw);
+                if (isNaN(val)) return;
+
+                // 限制在 -180° 到 180° 之間
+                if (val > 180) val = 180;
+                if (val < -180) val = -180;
+
+                state.rotation = val;
+                DOM.inputRotation.value = val;
+                if (state.imageLoaded) processRotatedImage();
+            });
+
+            // 離開角度輸入框時自動補齊格式與邊界檢查
+            DOM.inputRotationNum.addEventListener('blur', (e) => {
+                let val = parseFloat(e.target.value);
+                if (isNaN(val)) val = 0;
+                if (val > 180) val = 180;
+                if (val < -180) val = -180;
+
+                state.rotation = val;
+                DOM.inputRotation.value = val;
+                DOM.inputRotationNum.value = val.toFixed(1);
+                if (state.imageLoaded) processRotatedImage();
+            });
+
+            DOM.btnRotateCcw.addEventListener('click', () => {
+                if (!state.imageLoaded) return;
+                state.rotation = Math.round(state.rotation - 90);
+                if (state.rotation < -180) state.rotation += 360;
+                DOM.inputRotation.value = state.rotation;
+                DOM.inputRotationNum.value = state.rotation.toFixed(1);
+                processRotatedImage();
+                showToast('已向左旋轉 90°');
+            });
+
+            DOM.btnRotateCw.addEventListener('click', () => {
+                if (!state.imageLoaded) return;
+                state.rotation = Math.round(state.rotation + 90);
+                if (state.rotation > 180) state.rotation -= 360;
+                DOM.inputRotation.value = state.rotation;
+                DOM.inputRotationNum.value = state.rotation.toFixed(1);
+                processRotatedImage();
+                showToast('已向右旋轉 90°');
+            });
+
+            DOM.btnFlipH.addEventListener('click', () => {
+                if (!state.imageLoaded) return;
+                state.flipH = !state.flipH;
+                processRotatedImage();
+                showToast(state.flipH ? '已套用水平翻轉' : '已恢復原本水平方向');
+            });
+
+            DOM.btnResetAngle.addEventListener('click', () => {
+                if (!state.imageLoaded) return;
+                state.rotation = 0;
+                state.flipH = false;
+                state.flipV = false;
+                DOM.inputRotation.value = 0;
+                DOM.inputRotationNum.value = '0.0';
+                processRotatedImage();
+                showToast('歪斜與旋轉角度已歸零');
+            });
+
+            // 原圖預先縮小事件 (先縮小再裁剪)
+            DOM.inputPrescaleRange.addEventListener('input', (e) => {
+                setPreScale(parseInt(e.target.value) || 100, false);
+            });
+            DOM.inputPrescaleRange.addEventListener('change', (e) => {
+                setPreScale(parseInt(e.target.value) || 100, true);
+            });
+            DOM.inputPrescaleNum.addEventListener('change', (e) => {
+                setPreScale(parseInt(e.target.value) || 100, true);
+            });
+            document.querySelectorAll('.prescale-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const scale = parseInt(e.currentTarget.dataset.scale);
+                    setPreScale(scale, true);
+                    if (state.imageLoaded) {
+                        showToast(`原圖已縮放為 ${scale}%`);
+                    }
+                });
+            });
+
+            // 輸出尺寸縮小事件 (先裁剪再縮小)
+            DOM.inputOutscaleRange.addEventListener('input', (e) => {
+                setOutputScale(parseInt(e.target.value) || 100);
+            });
+            DOM.inputOutscaleNum.addEventListener('change', (e) => {
+                setOutputScale(parseInt(e.target.value) || 100);
+            });
+            document.querySelectorAll('.outscale-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const scale = parseInt(e.currentTarget.dataset.scale);
+                    setOutputScale(scale);
+                    if (state.imageLoaded) {
+                        showToast(`輸出尺寸已設為 ${scale}%`);
+                    }
+                });
+            });
+
+            // 快速尺寸套用
+            document.querySelectorAll('.preset-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    if (!state.imageLoaded) {
+                        showToast('請先上傳圖片再套用快速尺寸！', 'error');
+                        return;
+                    }
+                    const w = parseInt(e.target.dataset.w);
+                    const h = parseInt(e.target.dataset.h);
+                    
+                    let finalW = w;
+                    let finalH = h;
+                    if (w > state.naturalWidth || h > state.naturalHeight) {
+                        const scaleDown = Math.min(state.naturalWidth / w, state.naturalHeight / h);
+                        finalW = Math.max(10, Math.round(w * scaleDown));
+                        finalH = Math.max(10, Math.round(h * scaleDown));
+                    }
+
+                    state.hasCustomSize = true;
+                    state.cropW = finalW;
+                    state.cropH = finalH;
+                    state.cropX = Math.round((state.naturalWidth - finalW) / 2);
+                    state.cropY = Math.round((state.naturalHeight - finalH) / 2);
+
+                    syncSizeInputs();
+
+                    if (state.aspectLocked) {
+                        state.lockRatio = finalW / finalH;
+                    }
+
+                    updateWorkspace();
+                    showToast(`已套用尺寸：${finalW} × ${finalH} px`);
+                });
+            });
+
+            // 重置裁剪框按鈕 (裁剪與網格模式共用)
+            const handleResetBox = () => {
+                if (!state.imageLoaded) return;
+                initCropDefaults();
+                updateWorkspace();
+                showToast('範圍邊框已重置並居中！');
+            };
+            DOM.btnResetCrop.addEventListener('click', handleResetBox);
+            DOM.btnResetGridBox.addEventListener('click', handleResetBox);
+
+            // 網格切片數量設定 (水平幾片 / 垂直幾片)
+            const handleGridCountChange = () => {
+                let cols = parseInt(DOM.inputGridCols.value) || 1;
+                let rows = parseInt(DOM.inputGridRows.value) || 1;
+                cols = Math.max(1, Math.min(20, cols));
+                rows = Math.max(1, Math.min(20, rows));
+                state.gridCols = cols;
+                state.gridRows = rows;
+                DOM.inputGridCols.value = cols;
+                DOM.inputGridRows.value = rows;
+                syncGridPresetButtons();
+                if (state.imageLoaded) {
+                    syncSizeInputs();
+                    updateWorkspace();
+                } else {
+                    DOM.gridTotalCount.innerText = `${cols * rows} 張小圖`;
+                }
+            };
+            DOM.inputGridCols.addEventListener('input', handleGridCountChange);
+            DOM.inputGridRows.addEventListener('input', handleGridCountChange);
+
+            // 常用網格快速按鈕 (2x2, 3x3, 橫3, 直3)
+            document.querySelectorAll('.grid-preset-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const cols = parseInt(e.currentTarget.dataset.cols);
+                    const rows = parseInt(e.currentTarget.dataset.rows);
+                    state.gridCols = cols;
+                    state.gridRows = rows;
+                    DOM.inputGridCols.value = cols;
+                    DOM.inputGridRows.value = rows;
+                    syncGridPresetButtons();
+                    if (state.imageLoaded) {
+                        syncSizeInputs();
+                        updateWorkspace();
+                        showToast(`已套用 ${cols} × ${rows} 網格切片`);
+                    } else {
+                        DOM.gridTotalCount.innerText = `${cols * rows} 張小圖`;
+                    }
+                });
+            });
+
+            // 輸出格式切換
+            document.querySelectorAll('.format-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    document.querySelectorAll('.format-btn').forEach(b => {
+                        b.className = "format-btn px-1 py-1.5 text-xs bg-white border border-slate-200 text-slate-600 font-medium rounded-lg transition-colors hover:border-slate-300";
+                    });
+                    e.currentTarget.className = "format-btn px-1 py-1.5 text-xs bg-emerald-50 border border-emerald-500 text-emerald-700 font-bold rounded-lg transition-colors";
+                    state.outputFormat = e.currentTarget.dataset.format;
+                    if (state.outputFormat === 'image/jpeg' || state.outputFormat === 'image/webp') {
+                        DOM.jpegQualityWrapper.classList.remove('hidden');
+                    } else {
+                        DOM.jpegQualityWrapper.classList.add('hidden');
+                    }
+                    updatePreview();
+                });
+            });
+
+            // 畫質滑桿
+            DOM.inputQuality.addEventListener('input', (e) => {
+                state.jpegQuality = parseInt(e.target.value) / 100;
+                DOM.qualityVal.innerText = e.target.value + '%';
+                updatePreview();
+            });
+
+            // 匯出按鈕
+            DOM.btnActionCrop.addEventListener('click', executeCrop);
+            DOM.btnActionGrid.addEventListener('click', executeGridSplit);
+
+            // 視窗尺寸改變時自動重算縮放比例，確保邊框不偏移
+            window.addEventListener('resize', () => {
+                if (state.imageLoaded) recalculateScale();
+            });
+
+            // 綁定滑鼠與觸控拖拉縮放事件
+            setupDragAndDropEvents();
+        }
+
+        // --- 上傳檔案處理 ---
+        function handleFile(file) {
+            if (!file.type.startsWith('image/')) {
+                showToast('檔案格式錯誤！請選擇有效的圖片檔。', 'error');
+                return;
+            }
+
+            const nameParts = file.name.split('.');
+            if (nameParts.length > 1) nameParts.pop();
+            state.originalFilename = nameParts.join('.') || 'image';
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    state.rawImage = img;
+                    state.rotation = 0;
+                    state.flipH = false;
+                    state.flipV = false;
+                    state.preScale = 100;
+                    DOM.inputRotation.value = 0;
+                    DOM.inputRotationNum.value = '0.0';
+                    DOM.inputPrescaleRange.value = 100;
+                    DOM.inputPrescaleNum.value = 100;
+                    syncScaleButtons('.prescale-btn', 100);
+
+                    processRotatedImage();
+                    showToast('圖片載入完成！可直接拖曳綠色邊框或輸入像素。');
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // --- 核心旋轉與圖片渲染 (支援原圖預先縮小與非同步載入修正) ---
+        function processRotatedImage() {
+            if (!state.rawImage) return;
+
+            const canvas = document.createElement('canvas');
+            const rad = (state.rotation * Math.PI) / 180;
+            const absCos = Math.abs(Math.cos(rad));
+            const absSin = Math.abs(Math.sin(rad));
+
+            // 依「原圖縮小百分比」計算縮放後的基準像素尺寸
+            const preFactor = state.preScale / 100;
+            const w = Math.max(1, Math.round(state.rawImage.width * preFactor));
+            const h = Math.max(1, Math.round(state.rawImage.height * preFactor));
+
+            const newW = Math.max(1, Math.round(w * absCos + h * absSin));
+            const newH = Math.max(1, Math.round(w * absSin + h * absCos));
+
+            canvas.width = newW;
+            canvas.height = newH;
+            const ctx = canvas.getContext('2d');
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+
+            ctx.clearRect(0, 0, newW, newH);
+            ctx.save();
+            ctx.translate(newW / 2, newH / 2);
+            ctx.rotate(rad);
+            ctx.scale(state.flipH ? -1 : 1, state.flipV ? -1 : 1);
+            ctx.drawImage(state.rawImage, -w / 2, -h / 2, w, h);
+            ctx.restore();
+
+            state.srcImage = canvas;
+            state.naturalWidth = newW;
+            state.naturalHeight = newH;
+            state.imageLoaded = true;
+
+            // 更新原圖縮放前後像素提示
+            DOM.prescaleInfo.innerText = state.preScale < 100
+                ? `原圖 ${state.rawImage.width}×${state.rawImage.height} → ${w}×${h} px`
+                : `原圖尺寸：${state.rawImage.width} × ${state.rawImage.height} px (100%)`;
+
+            // 先顯示容器並重置容器尺寸，讓圖片能自然計算出實際顯示寬高
+            DOM.noImagePlaceholder.classList.add('hidden');
+            DOM.workspaceContainer.classList.remove('hidden');
+            DOM.workspaceContainer.style.width = '';
+            DOM.workspaceContainer.style.height = '';
+            DOM.imgInfoBadge.innerText = `${newW} × ${newH} px`;
+
+            // 關鍵修正：必須等待 workspaceImage 載入完畢並排版後，再計算比例並顯示顯眼裁剪框
+            DOM.workspaceImage.onload = () => {
+                requestAnimationFrame(() => {
+                    applyDimensionsAfterRotation();
+                });
+            };
+            DOM.workspaceImage.src = canvas.toDataURL('image/png');
+        }
+
+        function applyDimensionsAfterRotation() {
+            // 若使用者有手動調整過並開啟「換圖保留此尺寸」，則沿用原本寬高
+            if (state.persistDimensions && state.hasCustomSize && state.cropW >= 10 && state.cropH >= 10) {
+                if (state.cropW > state.naturalWidth) state.cropW = state.naturalWidth;
+                if (state.cropH > state.naturalHeight) state.cropH = state.naturalHeight;
+            } else {
+                // 預設給予 75% 寬高，讓使用者一選圖就清楚看到現成的裁剪邊框
+                state.cropW = Math.max(10, Math.round(state.naturalWidth * 0.75));
+                state.cropH = Math.max(10, Math.round(state.naturalHeight * 0.75));
+            }
+
+            state.cropX = Math.max(0, Math.round((state.naturalWidth - state.cropW) / 2));
+            state.cropY = Math.max(0, Math.round((state.naturalHeight - state.cropH) / 2));
+
+            syncSizeInputs();
+            recalculateScale();
+        }
+
+        // 重新計算畫布顯示縮放比例
+        function recalculateScale() {
+            DOM.workspaceContainer.style.width = '';
+            DOM.workspaceContainer.style.height = '';
+            const rect = DOM.workspaceImage.getBoundingClientRect();
+            if (rect.width === 0 || state.naturalWidth === 0) return;
+
+            state.scale = rect.width / state.naturalWidth;
+            DOM.workspaceContainer.style.width = rect.width + 'px';
+            DOM.workspaceContainer.style.height = rect.height + 'px';
+
+            updateWorkspace();
+        }
+
+        // --- 工作模式切換 ---
+        function setMode(mode) {
+            if (state.mode === mode) return;
+            state.mode = mode;
+
+            if (mode === 'crop') {
+                DOM.btnModeCrop.className = "py-2 px-2 text-xs font-bold rounded-lg transition-all duration-200 bg-emerald-600 text-white shadow-sm";
+                DOM.btnModeGrid.className = "py-2 px-2 text-xs font-semibold rounded-lg transition-all duration-200 text-slate-600 hover:text-slate-900 hover:bg-white/60";
+                
+                DOM.sizeLabelMode.innerText = "裁剪目標像素大小";
+                DOM.sidePresetsArea.classList.remove('hidden');
+                DOM.sideGridArea.classList.add('hidden');
+                DOM.btnActionCrop.classList.remove('hidden');
+                DOM.btnActionGrid.classList.add('hidden');
+
+                DOM.cropGuideLines.classList.remove('hidden');
+                DOM.cropGridLines.classList.add('hidden');
+            } else {
+                DOM.btnModeCrop.className = "py-2 px-2 text-xs font-semibold rounded-lg transition-all duration-200 text-slate-600 hover:text-slate-900 hover:bg-white/60";
+                DOM.btnModeGrid.className = "py-2 px-2 text-xs font-bold rounded-lg transition-all duration-200 bg-teal-600 text-white shadow-sm";
+
+                DOM.sizeLabelMode.innerText = "單片像素大小 (每片寬×高)";
+                DOM.sidePresetsArea.classList.add('hidden');
+                DOM.sideGridArea.classList.remove('hidden');
+                DOM.btnActionCrop.classList.add('hidden');
+                DOM.btnActionGrid.classList.remove('hidden');
+
+                DOM.cropGuideLines.classList.add('hidden');
+                DOM.cropGridLines.classList.remove('hidden');
+            }
+
+            if (state.imageLoaded) {
+                syncSizeInputs();
+                updateWorkspace();
+            }
+        }
+
+        // --- 手動輸入像素寬高處理 (流暢輸入不搶游標，網格模式下可直接指定每一片的像素大小) ---
+        function handleSizeInput(e, isBlur) {
+            if (!state.imageLoaded) return;
+
+            const rawVal = e.target.value.trim();
+            if (!isBlur && (rawVal === '' || parseInt(rawVal) < 10)) {
+                // 使用者正在輸入過程 (例如剛清空或輸入個位數)，先不強制改寫輸入框
+                return;
+            }
+
+            let val = parseInt(rawVal);
+            if (isNaN(val) || val < 10) val = 10;
+
+            state.hasCustomSize = true;
+
+            if (state.mode === 'crop') {
+                if (e.target.id === 'side-input-w') {
+                    if (val > state.naturalWidth) val = state.naturalWidth;
+                    state.cropW = val;
+                    // 若超出右邊界，自動往左平移裁剪框，而不是直接拒絕使用者輸入的值
+                    if (state.cropX + state.cropW > state.naturalWidth) {
+                        state.cropX = Math.max(0, state.naturalWidth - state.cropW);
+                    }
+                    if (state.aspectLocked && state.lockRatio > 0) {
+                        let newH = Math.max(10, Math.round(state.cropW / state.lockRatio));
+                        if (newH > state.naturalHeight) {
+                            newH = state.naturalHeight;
+                            state.cropW = Math.max(10, Math.round(newH * state.lockRatio));
+                        }
+                        state.cropH = newH;
+                        if (state.cropY + state.cropH > state.naturalHeight) {
+                            state.cropY = Math.max(0, state.naturalHeight - state.cropH);
+                        }
+                        DOM.sideInputH.value = state.cropH;
+                    }
+                    if (isBlur || val !== parseInt(rawVal)) DOM.sideInputW.value = state.cropW;
+                } else {
+                    if (val > state.naturalHeight) val = state.naturalHeight;
+                    state.cropH = val;
+                    // 若超出下邊界，自動往上平移裁剪框
+                    if (state.cropY + state.cropH > state.naturalHeight) {
+                        state.cropY = Math.max(0, state.naturalHeight - state.cropH);
+                    }
+                    if (state.aspectLocked && state.lockRatio > 0) {
+                        let newW = Math.max(10, Math.round(state.cropH * state.lockRatio));
+                        if (newW > state.naturalWidth) {
+                            newW = state.naturalWidth;
+                            state.cropH = Math.max(10, Math.round(newW / state.lockRatio));
+                        }
+                        state.cropW = newW;
+                        if (state.cropX + state.cropW > state.naturalWidth) {
+                            state.cropX = Math.max(0, state.naturalWidth - state.cropW);
+                        }
+                        DOM.sideInputW.value = state.cropW;
+                    }
+                    if (isBlur || val !== parseInt(rawVal)) DOM.sideInputH.value = state.cropH;
+                }
+            } else {
+                // 網格模式：輸入值為「每一片」的寬度或高度，自動推算整個裁剪框大小 (單片大小 × 片數)
+                if (e.target.id === 'side-input-w') {
+                    const maxTileW = Math.max(10, Math.floor(state.naturalWidth / state.gridCols));
+                    if (val > maxTileW) val = maxTileW;
+                    state.cropW = Math.min(state.naturalWidth, val * state.gridCols);
+                    if (state.cropX + state.cropW > state.naturalWidth) {
+                        state.cropX = Math.max(0, state.naturalWidth - state.cropW);
+                    }
+                    if (state.aspectLocked && state.lockRatio > 0) {
+                        let newCropH = Math.max(10, Math.round(state.cropW / state.lockRatio));
+                        if (newCropH > state.naturalHeight) {
+                            newCropH = state.naturalHeight;
+                            state.cropW = Math.max(10, Math.round(newCropH * state.lockRatio));
+                        }
+                        state.cropH = newCropH;
+                        if (state.cropY + state.cropH > state.naturalHeight) {
+                            state.cropY = Math.max(0, state.naturalHeight - state.cropH);
+                        }
+                        DOM.sideInputH.value = Math.max(1, Math.round(state.cropH / state.gridRows));
+                    }
+                    if (isBlur || val !== parseInt(rawVal)) DOM.sideInputW.value = Math.max(1, Math.round(state.cropW / state.gridCols));
+                } else {
+                    const maxTileH = Math.max(10, Math.floor(state.naturalHeight / state.gridRows));
+                    if (val > maxTileH) val = maxTileH;
+                    state.cropH = Math.min(state.naturalHeight, val * state.gridRows);
+                    if (state.cropY + state.cropH > state.naturalHeight) {
+                        state.cropY = Math.max(0, state.naturalHeight - state.cropH);
+                    }
+                    if (state.aspectLocked && state.lockRatio > 0) {
+                        let newCropW = Math.max(10, Math.round(state.cropH * state.lockRatio));
+                        if (newCropW > state.naturalWidth) {
+                            newCropW = state.naturalWidth;
+                            state.cropH = Math.max(10, Math.round(newCropW / state.lockRatio));
+                        }
+                        state.cropW = newCropW;
+                        if (state.cropX + state.cropW > state.naturalWidth) {
+                            state.cropX = Math.max(0, state.naturalWidth - state.cropW);
+                        }
+                        DOM.sideInputW.value = Math.max(1, Math.round(state.cropW / state.gridCols));
+                    }
+                    if (isBlur || val !== parseInt(rawVal)) DOM.sideInputH.value = Math.max(1, Math.round(state.cropH / state.gridRows));
+                }
+            }
+
+            updateWorkspace();
+        }
+
+        // --- 更新工作區裁剪框、遮罩與網格切片線 ---
+        function updateWorkspace() {
+            if (!state.imageLoaded) return;
+
+            const visX = state.cropX * state.scale;
+            const visY = state.cropY * state.scale;
+            const visW = state.cropW * state.scale;
+            const visH = state.cropH * state.scale;
+
+            DOM.cropOverlay.style.left = visX + 'px';
+            DOM.cropOverlay.style.top = visY + 'px';
+            DOM.cropOverlay.style.width = visW + 'px';
+            DOM.cropOverlay.style.height = visH + 'px';
+            DOM.cropOverlay.style.display = 'block';
+
+            DOM.maskHoleRect.setAttribute('x', visX);
+            DOM.maskHoleRect.setAttribute('y', visY);
+            DOM.maskHoleRect.setAttribute('width', visW);
+            DOM.maskHoleRect.setAttribute('height', visH);
+            DOM.gridOverlay.innerHTML = '';
+
+            if (state.mode === 'crop') {
+                DOM.overlaySizeBadge.innerText = `${state.cropW} × ${state.cropH} px`;
+            } else {
+                const tileW = Math.max(1, Math.round(state.cropW / state.gridCols));
+                const tileH = Math.max(1, Math.round(state.cropH / state.gridRows));
+                DOM.overlaySizeBadge.innerText = `${state.gridCols}×${state.gridRows} 切圖・每片 ${tileW}×${tileH} px`;
+                drawGridOverlay();
+            }
+
+            updateOutscaleInfo();
+            updatePreview();
+        }
+
+        // 網格模式下：於可拖拉的裁剪框內部繪製均分切線與切片編號
+        function drawGridOverlay() {
+            DOM.cropGridLines.innerHTML = '';
+
+            const cols = state.gridCols;
+            const rows = state.gridRows;
+
+            // 繪製水平切線
+            for (let r = 1; r < rows; r++) {
+                const line = document.createElement('div');
+                line.className = 'absolute left-0 right-0 bg-teal-400 shadow-[0_0_2px_rgba(15,23,42,0.85)] h-[2px] pointer-events-none';
+                line.style.top = `${(r / rows) * 100}%`;
+                DOM.cropGridLines.appendChild(line);
+            }
+
+            // 繪製垂直切線
+            for (let c = 1; c < cols; c++) {
+                const line = document.createElement('div');
+                line.className = 'absolute top-0 bottom-0 bg-teal-400 shadow-[0_0_2px_rgba(15,23,42,0.85)] w-[2px] pointer-events-none';
+                line.style.left = `${(c / cols) * 100}%`;
+                DOM.cropGridLines.appendChild(line);
+            }
+
+            // 當總切片數不超過 36 時，在每格左上角顯示清楚編號 (1-1, 1-2...)
+            if (cols * rows <= 36) {
+                for (let r = 0; r < rows; r++) {
+                    for (let c = 0; c < cols; c++) {
+                        const badge = document.createElement('span');
+                        badge.className = 'absolute bg-slate-900/65 text-white text-[9px] font-mono font-bold px-1 py-0.2 rounded pointer-events-none select-none';
+                        badge.style.left = `calc(${(c / cols) * 100}% + 4px)`;
+                        badge.style.top = `calc(${(r / rows) * 100}% + 4px)`;
+                        badge.innerText = `${r + 1}-${c + 1}`;
+                        DOM.cropGridLines.appendChild(badge);
+                    }
+                }
+            }
+
+            DOM.gridRangeInfo.innerText = `${state.cropW} × ${state.cropH} px`;
+            DOM.gridTotalCount.innerText = `${cols * rows} 張小圖`;
+        }
+
+        // --- 繪製單一輸出畫布 (支援輸出百分比縮小，JPG 自動鋪白底避免透明區域變黑) ---
+        function renderSliceToCanvas(canvas, x, y, w, h) {
+            const outFactor = state.outputScale / 100;
+            const outW = Math.max(1, Math.round(w * outFactor));
+            const outH = Math.max(1, Math.round(h * outFactor));
+
+            canvas.width = outW;
+            canvas.height = outH;
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, outW, outH);
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+
+            if (state.outputFormat === 'image/jpeg') {
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, outW, outH);
+            }
+
+            ctx.drawImage(state.srcImage, x, y, w, h, 0, 0, outW, outH);
+
+            return { outW, outH };
+        }
+
+        // --- 生成下方實時預覽卡片 (支援點選單張下載) ---
+        function updatePreview() {
+            DOM.previewContainer.innerHTML = '';
+
+            if (!state.imageLoaded) {
+                DOM.previewContainer.innerHTML = `
+                    <div class="text-xs text-slate-500 w-full text-center py-6 bg-white/70 rounded-lg">
+                        請由上方載入圖片，預覽切圖結果將即時更新於此處。
+                    </div>`;
+                return;
+            }
+
+            if (state.mode === 'crop') {
+                const previewCard = createPreviewCard(
+                    state.cropX, state.cropY, state.cropW, state.cropH, 
+                    `${state.originalFilename}_cropped.${getFormatExt()}`
+                );
+                DOM.previewContainer.appendChild(previewCard);
+            } else {
+                const cols = state.gridCols;
+                const rows = state.gridRows;
+                const total = cols * rows;
+                const previewLimit = 25;
+
+                for (let r = 0; r < rows; r++) {
+                    for (let c = 0; c < cols; c++) {
+                        const idx = r * cols + c;
+                        if (idx >= previewLimit) break;
+
+                        // 在框選範圍內均分切片座標，完全不產生零碎邊角
+                        const x0 = state.cropX + Math.round((c * state.cropW) / cols);
+                        const x1 = state.cropX + Math.round(((c + 1) * state.cropW) / cols);
+                        const y0 = state.cropY + Math.round((r * state.cropH) / rows);
+                        const y1 = state.cropY + Math.round(((r + 1) * state.cropH) / rows);
+
+                        const w = Math.max(1, x1 - x0);
+                        const h = Math.max(1, y1 - y0);
+
+                        const filename = `${state.originalFilename}_part_${r + 1}_${c + 1}.${getFormatExt()}`;
+                        const previewCard = createPreviewCard(x0, y0, w, h, filename, `${r + 1}-${c + 1}`);
+                        DOM.previewContainer.appendChild(previewCard);
+                    }
+                }
+
+                if (total > previewLimit) {
+                    const tip = document.createElement('div');
+                    tip.className = 'text-xs text-slate-600 bg-white p-4 border border-slate-200 rounded-xl flex-shrink-0 flex items-center justify-center max-w-[200px] h-[112px] text-center shadow-2xs';
+                    tip.innerText = `還有 ${total - previewLimit} 個切片...\n(請點擊下載 ZIP 獲取全部)`;
+                    DOM.previewContainer.appendChild(tip);
+                }
+            }
+        }
+
+        function createPreviewCard(x, y, w, h, filename, label = '') {
+            const card = document.createElement('div');
+            card.className = 'flex-shrink-0 bg-white border border-slate-200 hover:border-emerald-500 hover:shadow-md rounded-xl p-2 flex flex-col gap-1.5 relative group cursor-pointer transition-all w-[116px] shadow-2xs';
+            
+            const imgWrapper = document.createElement('div');
+            imgWrapper.className = 'w-full h-[76px] rounded-lg overflow-hidden flex items-center justify-center checkerboard relative border border-slate-200';
+
+            const canvas = document.createElement('canvas');
+            const { outW, outH } = renderSliceToCanvas(canvas, x, y, w, h);
+
+            const imgUrl = canvas.toDataURL(state.outputFormat, state.jpegQuality);
+            const img = document.createElement('img');
+            img.src = imgUrl;
+            img.className = 'max-w-full max-h-full object-contain';
+            imgWrapper.appendChild(img);
+
+            if (label) {
+                const labelBadge = document.createElement('span');
+                labelBadge.className = 'absolute top-1 left-1 bg-emerald-600 text-white font-bold text-[9px] px-1.5 py-0.5 rounded shadow-xs';
+                labelBadge.innerText = label;
+                imgWrapper.appendChild(labelBadge);
+            }
+
+            const hoverMask = document.createElement('div');
+            hoverMask.className = 'absolute inset-0 bg-emerald-600/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center';
+            hoverMask.innerHTML = `<div class="bg-white p-1.5 rounded-full shadow text-emerald-600"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg></div>`;
+            imgWrapper.appendChild(hoverMask);
+
+            card.appendChild(imgWrapper);
+
+            const sizeLabel = document.createElement('span');
+            sizeLabel.className = 'text-[10px] font-mono font-semibold text-slate-600 text-center';
+            sizeLabel.innerText = `${outW} × ${outH} px`;
+            card.appendChild(sizeLabel);
+
+            card.addEventListener('click', () => {
+                triggerDownload(imgUrl, filename);
+                showToast(`已單獨下載：${filename}`);
+            });
+
+            return card;
+        }
+
+        // --- 滑鼠與觸控拖拉互動 ---
+        function setupDragAndDropEvents() {
+            DOM.cropOverlay.addEventListener('mousedown', startDrag);
+            DOM.cropOverlay.addEventListener('touchstart', startDrag, { passive: false });
+
+            window.addEventListener('mousemove', drag);
+            window.addEventListener('touchmove', drag, { passive: false });
+
+            window.addEventListener('mouseup', endDrag);
+            window.addEventListener('touchend', endDrag);
+
+            function startDrag(e) {
+                if (!state.imageLoaded) return;
+                e.preventDefault();
+
+                const isTouch = e.type.startsWith('touch');
+                const clientX = isTouch ? e.touches[0].clientX : e.clientX;
+                const clientY = isTouch ? e.touches[0].clientY : e.clientY;
+
+                const handle = e.target.dataset.handle;
+                
+                if (handle && !state.lockBoxSize) {
+                    state.isResizing = true;
+                    state.activeHandle = handle;
+                    state.hasCustomSize = true;
+                } else {
+                    state.isDragging = true;
+                }
+
+                state.dragStartPos = { x: clientX, y: clientY };
+                state.dragStartCrop = {
+                    x: state.cropX,
+                    y: state.cropY,
+                    w: state.cropW,
+                    h: state.cropH
+                };
+            }
+
+            function drag(e) {
+                if (!state.isDragging && !state.isResizing) return;
+                e.preventDefault();
+
+                const isTouch = e.type.startsWith('touch');
+                const clientX = isTouch ? e.touches[0].clientX : e.clientX;
+                const clientY = isTouch ? e.touches[0].clientY : e.clientY;
+
+                const dx = (clientX - state.dragStartPos.x) / state.scale;
+                const dy = (clientY - state.dragStartPos.y) / state.scale;
+                const start = state.dragStartCrop;
+
+                if (state.isDragging) {
+                    let newX = Math.round(start.x + dx);
+                    let newY = Math.round(start.y + dy);
+
+                    if (newX < 0) newX = 0;
+                    if (newY < 0) newY = 0;
+                    if (newX + start.w > state.naturalWidth) newX = state.naturalWidth - start.w;
+                    if (newY + start.h > state.naturalHeight) newY = state.naturalHeight - start.h;
+
+                    state.cropX = newX;
+                    state.cropY = newY;
+                } else if (state.isResizing && !state.lockBoxSize) {
+                    let newX = start.x;
+                    let newY = start.y;
+                    let newW = start.w;
+                    let newH = start.h;
+                    const handle = state.activeHandle;
+
+                    if (handle.includes('r')) {
+                        newW = start.w + dx;
+                    } else if (handle.includes('l')) {
+                        newW = start.w - dx;
+                        newX = start.x + dx;
+                        if (newX < 0) {
+                            newW = start.w + start.x;
+                            newX = 0;
+                        }
+                    }
+
+                    if (handle.includes('b')) {
+                        newH = start.h + dy;
+                    } else if (handle.includes('t')) {
+                        newH = start.h - dy;
+                        newY = start.y + dy;
+                        if (newY < 0) {
+                            newH = start.h + start.y;
+                            newY = 0;
+                        }
+                    }
+
+                    const minSize = 10;
+                    if (newW < minSize) {
+                        if (handle.includes('l')) newX = start.x + start.w - minSize;
+                        newW = minSize;
+                    }
+                    if (newH < minSize) {
+                        if (handle.includes('t')) newY = start.y + start.h - minSize;
+                        newH = minSize;
+                    }
+
+                    if (newX + newW > state.naturalWidth) newW = state.naturalWidth - newX;
+                    if (newY + newH > state.naturalHeight) newH = state.naturalHeight - newY;
+
+                    if (state.aspectLocked && state.lockRatio > 0) {
+                        const ratio = state.lockRatio;
+                        if (handle === 'r' || handle === 'l') {
+                            newH = Math.round(newW / ratio);
+                        } else if (handle === 'b' || handle === 't') {
+                            newW = Math.round(newH * ratio);
+                        } else {
+                            if (Math.abs(dx) > Math.abs(dy)) {
+                                newH = Math.round(newW / ratio);
+                            } else {
+                                newW = Math.round(newH * ratio);
+                            }
+                        }
+
+                        if (newX + newW > state.naturalWidth) {
+                            newW = state.naturalWidth - newX;
+                            newH = Math.round(newW / ratio);
+                        }
+                        if (newY + newH > state.naturalHeight) {
+                            newH = state.naturalHeight - newY;
+                            newW = Math.round(newH * ratio);
+                        }
+                        if (newX < 0) newX = 0;
+                        if (newY < 0) newY = 0;
+                    }
+
+                    state.cropX = Math.round(newX);
+                    state.cropY = Math.round(newY);
+                    state.cropW = Math.max(10, Math.round(newW));
+                    state.cropH = Math.max(10, Math.round(newH));
+
+                    syncSizeInputs();
+                }
+
+                updateWorkspace();
+            }
+
+            function endDrag() {
+                state.isDragging = false;
+                state.isResizing = false;
+                state.activeHandle = null;
+            }
+        }
+
+        // --- 匯出副檔名與下載控制 ---
+        function getFormatExt() {
+            if (state.outputFormat === 'image/jpeg') return 'jpg';
+            if (state.outputFormat === 'image/webp') return 'webp';
+            if (state.outputFormat === 'image/gif') return 'gif';
+            return 'png';
+        }
+
+        function triggerDownload(dataUrl, filename) {
+            const link = document.createElement('a');
+            link.href = dataUrl;
+            link.download = filename;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // 執行單張裁切匯出
+        function executeCrop() {
+            if (!state.imageLoaded) {
+                showToast('請先上傳圖片再執行裁切！', 'error');
+                return;
+            }
+
+            const canvas = DOM.exportCanvas;
+            const { outW, outH } = renderSliceToCanvas(canvas, state.cropX, state.cropY, state.cropW, state.cropH);
+
+            const dataUrl = canvas.toDataURL(state.outputFormat, state.jpegQuality);
+            const ext = getFormatExt();
+            const filename = `${state.originalFilename}_crop_${outW}x${outH}.${ext}`;
+            
+            triggerDownload(dataUrl, filename);
+            showToast(`裁剪圖片 (${outW}×${outH} px) 已成功下載！`);
+        }
+
+        // 執行網格切片並打包為 ZIP (只切割框選範圍內的均分切片)
+        async function executeGridSplit() {
+            if (!state.imageLoaded) {
+                showToast('請先上傳圖片再進行分割！', 'error');
+                return;
+            }
+
+            const cols = state.gridCols;
+            const rows = state.gridRows;
+            const total = cols * rows;
+
+            if (total > 200) {
+                const confirmed = await showConfirmModal(
+                    `您即將切割出高達 ${total} 張圖片，這會需要較多記憶體與處理時間，確定要繼續打包下載嗎？`
+                );
+                if (!confirmed) return;
+            }
+
+            showToast(`正在切分並打包 ${total} 張圖片，請稍候...`, 'success');
+            
+            const zip = new JSZip();
+            const ext = getFormatExt();
+            const canvas = DOM.exportCanvas;
+
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    const x0 = state.cropX + Math.round((c * state.cropW) / cols);
+                    const x1 = state.cropX + Math.round(((c + 1) * state.cropW) / cols);
+                    const y0 = state.cropY + Math.round((r * state.cropH) / rows);
+                    const y1 = state.cropY + Math.round(((r + 1) * state.cropH) / rows);
+
+                    const w = Math.max(1, x1 - x0);
+                    const h = Math.max(1, y1 - y0);
+
+                    renderSliceToCanvas(canvas, x0, y0, w, h);
+
+                    const dataUrl = canvas.toDataURL(state.outputFormat, state.jpegQuality);
+                    const base64Data = dataUrl.split(',')[1];
+                    const filename = `${state.originalFilename}_part_${r + 1}_${c + 1}.${ext}`;
+                    zip.file(filename, base64Data, { base64: true });
+                }
+            }
+
+            try {
+                const content = await zip.generateAsync({ type: 'blob' });
+                const zipFilename = `${state.originalFilename}_grid_${cols}x${rows}_all.zip`;
+                
+                const link = document.createElement('a');
+                link.href = URL.createObjectURL(content);
+                link.download = zipFilename;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+
+                showToast(`分割打包完成！已為您儲存 ${total} 張網格圖片。`);
+            } catch (err) {
+                console.error(err);
+                showToast('打包壓縮檔時發生錯誤！', 'error');
+            }
+        }
+
+        window.onload = initApp;
+    </script>
+</body>
+</html>
