@@ -98,11 +98,17 @@
                 margin: 3mm 4mm; /* 極小邊界 */
             }
             html, body {
-                background: white;
+                background: transparent !important;
+                background-color: transparent !important;
                 margin: 0 !important;
                 padding: 0 !important;
                 height: 100%;
                 overflow: hidden;
+            }
+            #app, #print-container, .problem-block {
+                background: transparent !important;
+                background-color: transparent !important;
+                box-shadow: none !important;
             }
             .no-print {
                 display: none !important;
@@ -213,7 +219,7 @@
         }
     </style>
 </head>
-<body class="bg-gray-100">
+<body class="bg-gray-100 print:bg-transparent">
 
     <!-- 控制面板 (列印時隱藏) -->
     <div class="fixed top-0 left-0 w-full bg-slate-800 p-3 flex gap-2 justify-center shadow-lg no-print z-50 flex-wrap">
