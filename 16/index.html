@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>全等三角形(旋轉) - 互動與列印卷 (嚴格對應版)</title>
+    <title>全等三角形(旋轉) - 互動與列印卷 (精準角度比例版)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
         /* 基礎設定與字體 */
@@ -24,7 +24,7 @@
         /* 填答空格樣式 */
         .blank-input {
             display: inline-block;
-            min-width: 40px;
+            min-width: 38px;
             border-bottom: 1px solid #333;
             text-align: center;
             color: #2563eb; /* 學生填答用藍色 */
@@ -63,54 +63,74 @@
         /* 網頁版排版 */
         @media screen {
             #print-container {
-                max-width: 800px;
+                max-width: 860px;
                 margin: 0 auto;
                 display: flex;
                 flex-direction: column;
-                gap: 1.5rem;
+                gap: 1.25rem;
                 padding: 1rem;
-                padding-top: 5rem; /* 閃避上方固定按鈕 */
-                padding-bottom: 8rem; /* 閃避下方縮小後的小鍵盤 */
+                padding-top: 4.75rem; /* 閃避上方固定按鈕 */
+                padding-bottom: 7.5rem; /* 閃避下方懸浮小鍵盤 */
             }
             .problem-block {
                 background: white;
-                padding: 1rem;
-                border-radius: 0.5rem;
+                padding: 1.15rem 1.25rem;
+                border-radius: 0.75rem;
                 box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            }
+            .print-title {
+                font-size: 0.9rem;
+                color: #6b7280;
+                text-align: center;
+                margin-bottom: 0.35rem;
+            }
+            .svg-wrapper {
+                height: 210px;
+                width: 100%;
+                margin: 0.25rem 0;
             }
         }
 
-        /* 列印專用樣式 (A4 橫向，極小邊界，分左右兩半，每半2題) */
+        /* 列印專用樣式 (A4 橫向，極小邊界，分左右兩半，每半 2 題，最大化圖形) */
         @media print {
             @page {
                 size: A4 landscape;
-                margin: 5mm; /* 極小邊界 */
+                margin: 3mm 4mm; /* 極小邊界 */
             }
-            body {
+            html, body {
                 background: white;
+                margin: 0 !important;
                 padding: 0 !important;
+                height: 100%;
+                overflow: hidden;
             }
             .no-print {
                 display: none !important;
             }
-            
+            #app {
+                height: 100vh;
+                width: 100%;
+                box-sizing: border-box;
+            }
             #print-container {
                 display: grid;
                 grid-template-columns: 1fr 1fr;
                 grid-template-rows: 1fr 1fr;
-                grid-auto-flow: column; /* 讓 1,2題在左，3,4題在右 */
-                column-gap: 12mm;
-                row-gap: 2mm;
-                height: 98vh; /* 確保不超過一頁 */
+                grid-auto-flow: column; /* 1,2 題在左，3,4 題在右 */
+                column-gap: 8mm;
+                row-gap: 1.5mm;
+                height: 100%;
+                width: 100%;
                 position: relative;
+                box-sizing: border-box;
             }
 
             /* 中間裁切虛線 */
             #print-container::after {
                 content: '';
                 position: absolute;
-                top: 0; 
-                bottom: 0; 
+                top: 0;
+                bottom: 0;
                 left: 50%;
                 border-left: 1px dashed #999;
                 transform: translateX(-50%);
@@ -119,21 +139,57 @@
             .problem-block {
                 break-inside: avoid;
                 height: 100%;
+                min-height: 0;
                 display: flex;
                 flex-direction: column;
-                justify-content: flex-start;
+                justify-content: space-between;
+                padding: 0.5mm 1mm;
+                box-sizing: border-box;
             }
             
-            /* 列印時縮小標題字，去除不必要的間距 */
+            /* 列印時極度精簡標題，把空間讓給圖形 */
             .print-title {
-                font-size: 10pt;
-                margin-bottom: 2px;
+                font-size: 8pt;
+                line-height: 1.1;
+                margin-bottom: 1px;
                 text-align: center;
                 color: #666;
+                flex-shrink: 0;
             }
-            
+
+            .prompt-text {
+                font-size: 10pt !important;
+                line-height: 1.25 !important;
+                margin-bottom: 1px !important;
+                flex-shrink: 0;
+            }
+
+            /* 讓圖形容器自動撐滿該題所有剩餘高度 */
+            .svg-wrapper {
+                flex: 1 1 auto;
+                min-height: 0;
+                width: 100%;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                overflow: hidden;
+                margin: 0;
+            }
+
+            .questions-list {
+                font-size: 10pt !important;
+                line-height: 1.28 !important;
+                flex-shrink: 0;
+            }
+            .questions-list > p {
+                margin-top: 1.5px !important;
+                margin-bottom: 0 !important;
+            }
+
             svg {
-                max-height: 100px; /* 限制圖形高度避免擠壓文字 */
+                width: 100%;
+                height: 100%;
+                max-height: 100%;
             }
         }
 
@@ -161,7 +217,7 @@
 
     <!-- 控制面板 (列印時隱藏) -->
     <div class="fixed top-0 left-0 w-full bg-slate-800 p-3 flex gap-2 justify-center shadow-lg no-print z-50 flex-wrap">
-        <div class="text-white font-bold flex items-center mr-2 text-sm tracking-widest hidden sm:block">嚴格對應版</div>
+        <div class="text-white font-bold flex items-center mr-2 text-sm tracking-widest hidden sm:flex">嚴格對應・精準角度版</div>
         <button onclick="generateAll()" class="bg-blue-500 hover:bg-blue-600 text-white font-semibold py-1.5 px-3 rounded shadow transition text-sm">
             重新出題
         </button>
@@ -190,7 +246,7 @@
             <button onclick="closeKeypad()" class="text-red-500 font-bold px-2 py-0.5 text-xs bg-red-100 rounded hover:bg-red-200">隱藏</button>
         </div>
         <div class="grid grid-cols-5 gap-1">
-            <!-- 數字鍵 -->
+            <!-- 數字鍵與頂點字母鍵 -->
             <button onclick="typeChar('1')" class="bg-white py-1.5 rounded shadow-sm font-bold text-sm hover:bg-gray-50">1</button>
             <button onclick="typeChar('2')" class="bg-white py-1.5 rounded shadow-sm font-bold text-sm hover:bg-gray-50">2</button>
             <button onclick="typeChar('3')" class="bg-white py-1.5 rounded shadow-sm font-bold text-sm hover:bg-gray-50">3</button>
@@ -215,155 +271,288 @@
             <button onclick="checkAnswers()" class="bg-green-100 py-1.5 rounded shadow-sm font-bold text-xs hover:bg-green-200 text-green-700 col-span-1">核對</button>
         </div>
     </div>
-<!-- 專屬版權宣告頁尾 (乾淨、單行設計) -->
-    <div class="text-center text-gray-400 text-sm mt-8 mb-4 tracking-wider">
+
+    <!-- 專屬版權宣告頁尾 (列印時隱藏，避免擠出第二頁) -->
+    <div class="text-center text-gray-400 text-sm mt-4 mb-6 tracking-wider no-print">
         &copy; 谷宗芸老師設計 / AI 輔助生成
     </div>
+
     <script>
         // --- 幾何與題目生成邏輯 ---
+
         // 嚴格保留字元順序的映射函數，絕不自動排序
         const mapEdge = (edge, mapDict) => edge.split('').map(v => mapDict[v]).join('');
         const randRev = (s) => Math.random() < 0.5 ? s : s.split('').reverse().join('');
+        const degToRad = (deg) => deg * Math.PI / 180;
+
+        // 旋轉點 (繞原點)
+        const rotatePt = (p, rad) => ({
+            x: p.x * Math.cos(rad) - p.y * Math.sin(rad),
+            y: p.x * Math.sin(rad) + p.y * Math.cos(rad)
+        });
+
+        // 產生三個明顯不等且美觀的整數內角 (和為 180°，避免近似等腰或過於細長)
+        function generateScaleneAngles() {
+            let a, b, c;
+            for (let tries = 0; tries < 200; tries++) {
+                a = Math.floor(Math.random() * 23) + 26;          // 26° ~ 48°
+                b = Math.floor(Math.random() * (76 - (a + 14))) + (a + 14); // 至少比 a 大 14°
+                c = 180 - a - b;
+                if (c >= b + 14 && c <= 118) {
+                    break;
+                }
+            }
+            // 安全預設值
+            if (!c || c < b + 14 || c > 118) {
+                a = 35; b = 55; c = 90;
+            }
+            // 隨機分配給 A, B, C
+            const arr = [a, b, c].sort(() => Math.random() - 0.5);
+            return { A: arr[0], B: arr[1], C: arr[2] };
+        }
+
+        // 計算三角形內心 (用來放置「甲」「乙」文字，保證永遠落在三角形正內部且遠離邊緣)
+        function getIncenter(pA, pB, pC) {
+            const a = Math.hypot(pB.x - pC.x, pB.y - pC.y);
+            const b = Math.hypot(pA.x - pC.x, pA.y - pC.y);
+            const c = Math.hypot(pA.x - pB.x, pA.y - pB.y);
+            const sum = a + b + c;
+            return {
+                x: (a * pA.x + b * pB.x + c * pC.x) / sum,
+                y: (a * pA.y + b * pB.y + c * pC.y) / sum
+            };
+        }
+
+        // 計算頂點外側角平分線位置，讓頂點字母 (A~F) 永遠精準落在角的外側不壓線
+        function getVertexLabelPos(V, U, W, offset = 15) {
+            const v1x = U.x - V.x, v1y = U.y - V.y;
+            const len1 = Math.hypot(v1x, v1y) || 1;
+            const v2x = W.x - V.x, v2y = W.y - V.y;
+            const len2 = Math.hypot(v2x, v2y) || 1;
+
+            // 內角平分線方向
+            let inX = v1x / len1 + v2x / len2;
+            let inY = v1y / len1 + v2y / len2;
+            const inLen = Math.hypot(inX, inY) || 1;
+
+            // 外側方向即為反向
+            return {
+                x: V.x - (inX / inLen) * offset,
+                y: V.y - (inY / inLen) * offset
+            };
+        }
+
+        // 計算點集合的邊界框
+        function getBounds(pts) {
+            const xs = pts.map(p => p.x);
+            const ys = pts.map(p => p.y);
+            const minX = Math.min(...xs), maxX = Math.max(...xs);
+            const minY = Math.min(...ys), maxY = Math.max(...ys);
+            return {
+                minX, maxX, minY, maxY,
+                width: maxX - minX,
+                height: maxY - minY,
+                cx: (minX + maxX) / 2,
+                cy: (minY + maxY) / 2
+            };
+        }
 
         function generateProblemData(index) {
-            let a1 = (150 + Math.random() * 30) * Math.PI / 180;
-            let a2 = (250 + Math.random() * 40) * Math.PI / 180;
-            let a3 = (10 + Math.random() * 30) * Math.PI / 180;
+            // 1. 決定三個精準的整數內角
+            const angles = generateScaleneAngles();
+            const radA = degToRad(angles.A);
+            const radB = degToRad(angles.B);
+            const radC = degToRad(angles.C);
 
-            // 縮小半徑，避免旋轉後點跑到視圖外被裁切
-            let r1 = 25 + Math.random() * 10; 
-            let r2 = 15 + Math.random() * 10;
-            let r3 = 35 + Math.random() * 10;
+            // 2. 利用正弦定理建立精準比例的原始三角形 (單位比例)
+            // a = BC = sin(A), b = AC = sin(B), c = AB = sin(C)
+            const unitBC = Math.sin(radA);
+            const unitAC = Math.sin(radB);
+            const unitAB = Math.sin(radC);
 
-            let relA = { x: r1 * Math.cos(a1), y: r1 * Math.sin(a1) };
-            let relB = { x: r2 * Math.cos(a2), y: r2 * Math.sin(a2) };
-            let relC = { x: r3 * Math.cos(a3), y: r3 * Math.sin(a3) };
+            // 建立原始頂點 (∠A 精準為 angles.A, ∠B 精準為 angles.B, ∠C 精準為 angles.C)
+            const rawA = { x: 0, y: 0 };
+            const rawB = { x: unitAB, y: 0 };
+            const rawC = { x: unitAC * Math.cos(radA), y: unitAC * Math.sin(radA) };
 
-            // 調整中心點
-            let cx1 = 80, cy1 = 70;
-            let pA = { x: cx1 + relA.x, y: cy1 + relA.y };
-            let pB = { x: cx1 + relB.x, y: cy1 + relB.y };
-            let pC = { x: cx1 + relC.x, y: cy1 + relC.y };
-
-            let rot = (120 + Math.random() * 120) * Math.PI / 180;
-            let rotPt = (p) => ({
-                x: p.x * Math.cos(rot) - p.y * Math.sin(rot),
-                y: p.x * Math.sin(rot) + p.y * Math.cos(rot)
-            });
-
-            let rA = rotPt(relA);
-            let rB = rotPt(relB);
-            let rC = rotPt(relC);
-
-            let cx2 = 250, cy2 = 70;
-            let pA2 = { x: cx2 + rA.x, y: cy2 + rA.y };
-            let pB2 = { x: cx2 + rB.x, y: cy2 + rB.y };
-            let pC2 = { x: cx2 + rC.x, y: cy2 + rC.y };
-
-            let labels2 = ['D', 'E', 'F'];
-            labels2.sort(() => Math.random() - 0.5);
-            
-            let M = { 'A': labels2[0], 'B': labels2[1], 'C': labels2[2] };
-            let R = { [labels2[0]]: 'A', [labels2[1]]: 'B', [labels2[2]]: 'C' };
-
-            let pts2 = {
-                [labels2[0]]: { pt: pA2, rel: rA },
-                [labels2[1]]: { pt: pB2, rel: rB },
-                [labels2[2]]: { pt: pC2, rel: rC }
+            // 隨機給予甲圖一個初始旋轉角度 (0° ~ 360°)，避免每次底邊都水平
+            const initRot = Math.random() * Math.PI * 2;
+            const tri1 = {
+                A: rotatePt(rawA, initRot),
+                B: rotatePt(rawB, initRot),
+                C: rotatePt(rawC, initRot)
             };
 
-            let vertices = ['A', 'B', 'C'];
-            let givenAngleVertex = vertices[Math.floor(Math.random() * 3)];
-            let givenAngleVal = Math.floor(Math.random() * 85) + 15; 
+            // 3. 決定乙圖的旋轉角度 (與甲圖相差 70° ~ 290°，呈現明顯旋轉效果)
+            const deltaRot = degToRad(70 + Math.random() * 220);
+            const tri2 = {
+                A: rotatePt(tri1.A, deltaRot),
+                B: rotatePt(tri1.B, deltaRot),
+                C: rotatePt(tri1.C, deltaRot)
+            };
 
-            let edges1 = ['AB', 'BC', 'CA'];
-            let givenSide1Edge = randRev(edges1[Math.floor(Math.random() * 3)]);
-            let givenSide1Val = (Math.random() * 6 + 3).toFixed(1); 
+            // 4. 計算最大統一縮放倍率，讓甲、乙兩圖在 SVG 中盡可能放大且嚴格全等
+            const vbW = 420;
+            const vbH = 185;
+            const padX = 24; // 預留給頂點字母的左右空間
+            const padY = 22; // 預留給頂點字母的上下空間
+            const halfW = vbW / 2;
+            const availW = halfW - padX * 2;
+            const availH = vbH - padY * 2;
 
-            let corrEdge1 = mapEdge(givenSide1Edge, M);
-            
-            let edges2 = ['DE', 'EF', 'FD'];
-            // 確保 givenSide2 和 givenSide1 不是同一組對應邊 (無視順序比對)
-            let baseEdge1Unordered = givenSide1Edge.split('').sort().join('');
-            let validEdges2 = edges2.filter(e => mapEdge(e, R).split('').sort().join('') !== baseEdge1Unordered);
-            
-            let givenSide2Edge = randRev(validEdges2[Math.floor(Math.random() * validEdges2.length)]);
-            let givenSide2Val = (Math.random() * 6 + 2).toFixed(1); 
+            const b1 = getBounds([tri1.A, tri1.B, tri1.C]);
+            const b2 = getBounds([tri2.A, tri2.B, tri2.C]);
 
-            let hintVertex = vertices[Math.floor(Math.random() * 3)];
-            let otherVertices = vertices.filter(v => v !== hintVertex);
+            // 甲乙兩圖使用完全相同的縮放比例 scale，確保絕對全等
+            const drawScale = Math.min(
+                availW / Math.max(b1.width, b2.width),
+                availH / Math.max(b1.height, b2.height)
+            );
 
-            let corrSide2 = mapEdge(givenSide2Edge, R);
-            let corrSide1 = corrEdge1;
+            // 將甲圖置中於左半區，乙圖置中於右半區
+            const center1X = halfW / 2;
+            const center2X = halfW + halfW / 2;
+            const centerY = vbH / 2;
 
-            let q4Vertices = [...vertices].sort(() => Math.random() - 0.5).slice(0, 2);
-            let q4Edge = randRev(edges2[Math.floor(Math.random() * edges2.length)]); 
-            let corrQ4Edge = mapEdge(q4Edge, R); 
+            const mapToView = (pt, bounds, targetX, targetY) => ({
+                x: (pt.x - bounds.cx) * drawScale + targetX,
+                y: (pt.y - bounds.cy) * drawScale + targetY
+            });
+
+            const pA = mapToView(tri1.A, b1, center1X, centerY);
+            const pB = mapToView(tri1.B, b1, center1X, centerY);
+            const pC = mapToView(tri1.C, b1, center1X, centerY);
+
+            const pA2 = mapToView(tri2.A, b2, center2X, centerY);
+            const pB2 = mapToView(tri2.B, b2, center2X, centerY);
+            const pC2 = mapToView(tri2.C, b2, center2X, centerY);
+
+            // 計算內心供「甲」「乙」標籤定位
+            const incenter1 = getIncenter(pA, pB, pC);
+            const incenter2 = getIncenter(pA2, pB2, pC2);
+
+            // 5. 隨機對應頂點名稱 D, E, F
+            const labels2 = ['D', 'E', 'F'].sort(() => Math.random() - 0.5);
+            const M = { 'A': labels2[0], 'B': labels2[1], 'C': labels2[2] };
+            const R = { [labels2[0]]: 'A', [labels2[1]]: 'B', [labels2[2]]: 'C' };
+
+            const pts2 = {
+                [labels2[0]]: pA2,
+                [labels2[1]]: pB2,
+                [labels2[2]]: pC2
+            };
+
+            // 6. 依據實際畫出的邊長，等比例縮放產生題目公分數 (保留 1 位小數，尾數為 .0 則顯示整數)
+            const maxUnit = Math.max(unitAB, unitBC, unitAC);
+            const targetMaxCm = 6.5 + Math.random() * 5.0; // 最長邊介於 6.5 ~ 11.5 公分
+            const cmScale = targetMaxCm / maxUnit;
+
+            const formatCm = (val) => Number(val.toFixed(1)).toString();
+            const sideCmMap = {
+                'AB': formatCm(unitAB * cmScale),
+                'BC': formatCm(unitBC * cmScale),
+                'AC': formatCm(unitAC * cmScale)
+            };
+            const getSideCm = (edge1) => {
+                const key = edge1.split('').sort().join('');
+                return sideCmMap[key];
+            };
+
+            // 7. 組合題目條件 (角度與邊長完全對應真實圖形)
+            const vertices = ['A', 'B', 'C'];
+            const givenAngleVertex = vertices[Math.floor(Math.random() * 3)];
+            const givenAngleVal = angles[givenAngleVertex]; // 真實角度！
+
+            const edges1 = ['AB', 'BC', 'CA'];
+            const givenSide1Edge = randRev(edges1[Math.floor(Math.random() * 3)]);
+            const givenSide1Val = getSideCm(givenSide1Edge); // 等比例真實邊長！
+
+            const corrEdge1 = mapEdge(givenSide1Edge, M);
+
+            const edges2 = ['DE', 'EF', 'FD'];
+            const baseEdge1Unordered = givenSide1Edge.split('').sort().join('');
+            const validEdges2 = edges2.filter(e => mapEdge(e, R).split('').sort().join('') !== baseEdge1Unordered);
+
+            const givenSide2Edge = randRev(validEdges2[Math.floor(Math.random() * validEdges2.length)]);
+            const corrSide2 = mapEdge(givenSide2Edge, R);
+            const givenSide2Val = getSideCm(corrSide2); // 等比例真實邊長！
+
+            const hintVertex = vertices[Math.floor(Math.random() * 3)];
+            const otherVertices = vertices.filter(v => v !== hintVertex);
+
+            const corrSide1 = corrEdge1;
+
+            const q4Vertices = [...vertices].sort(() => Math.random() - 0.5).slice(0, 2);
+            const q4Edge = randRev(edges2[Math.floor(Math.random() * edges2.length)]);
+            const corrQ4Edge = mapEdge(q4Edge, R);
 
             return {
-                index, pA, pB, pC, relA, relB, relC, cx1, cy1, cx2, cy2, pts2, M, R,
-                givenAngleVertex, givenAngleVal, givenSide1Edge, givenSide1Val,
-                givenSide2Edge, givenSide2Val, hintVertex, otherVertices,
-                corrSide2, corrSide1, q4Vertices, q4Edge, corrQ4Edge
+                index, vbW, vbH,
+                pA, pB, pC, incenter1,
+                pts2, incenter2, M, R,
+                givenAngleVertex, givenAngleVal,
+                givenSide1Edge, givenSide1Val,
+                givenSide2Edge, givenSide2Val,
+                hintVertex, otherVertices,
+                corrSide2, corrSide1,
+                q4Vertices, q4Edge, corrQ4Edge
             };
         }
 
         function generateSVG(p) {
-            const getLab = (pt, rel, offset = 16) => {
-                let len = Math.hypot(rel.x, rel.y);
-                return { x: pt.x + (rel.x / len) * offset, y: pt.y + (rel.y / len) * offset };
-            };
+            // 使用外側角平分線計算字母座標，美觀且絕不與線段重疊
+            const lA = getVertexLabelPos(p.pA, p.pB, p.pC, 15);
+            const lB = getVertexLabelPos(p.pB, p.pA, p.pC, 15);
+            const lC = getVertexLabelPos(p.pC, p.pA, p.pB, 15);
 
-            let lA = getLab(p.pA, p.relA);
-            let lB = getLab(p.pB, p.relB);
-            let lC = getLab(p.pC, p.relC);
-            let lD = getLab(p.pts2['D'].pt, p.pts2['D'].rel);
-            let lE = getLab(p.pts2['E'].pt, p.pts2['E'].rel);
-            let lF = getLab(p.pts2['F'].pt, p.pts2['F'].rel);
+            const pD = p.pts2['D'], pE = p.pts2['E'], pF = p.pts2['F'];
+            const lD = getVertexLabelPos(pD, pE, pF, 15);
+            const lE = getVertexLabelPos(pE, pD, pF, 15);
+            const lF = getVertexLabelPos(pF, pD, pE, 15);
 
-            // 擴大 viewBox 確保所有字母跟邊緣都能被畫出
             return `
-            <svg viewBox="0 0 330 140" class="w-full h-full">
-                <polygon points="${p.pA.x},${p.pA.y} ${p.pB.x},${p.pB.y} ${p.pC.x},${p.pC.y}" fill="none" stroke="#333" stroke-width="1.5" stroke-linejoin="round"/>
-                <text x="${p.cx1}" y="${p.cy1}" text-anchor="middle" dominant-baseline="middle" font-size="14" fill="#555">甲</text>
-                <text x="${lA.x}" y="${lA.y}" text-anchor="middle" dominant-baseline="middle" font-size="14">A</text>
-                <text x="${lB.x}" y="${lB.y}" text-anchor="middle" dominant-baseline="middle" font-size="14">B</text>
-                <text x="${lC.x}" y="${lC.y}" text-anchor="middle" dominant-baseline="middle" font-size="14">C</text>
+            <svg viewBox="0 0 ${p.vbW} ${p.vbH}" preserveAspectRatio="xMidYMid meet" class="w-full h-full">
+                <!-- 甲圖 -->
+                <polygon points="${p.pA.x.toFixed(2)},${p.pA.y.toFixed(2)} ${p.pB.x.toFixed(2)},${p.pB.y.toFixed(2)} ${p.pC.x.toFixed(2)},${p.pC.y.toFixed(2)}" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round"/>
+                <text x="${p.incenter1.x.toFixed(2)}" y="${p.incenter1.y.toFixed(2)}" text-anchor="middle" dominant-baseline="central" font-size="16" fill="#444">甲</text>
+                <text x="${lA.x.toFixed(2)}" y="${lA.y.toFixed(2)}" text-anchor="middle" dominant-baseline="central" font-size="16" font-weight="bold" fill="#111">A</text>
+                <text x="${lB.x.toFixed(2)}" y="${lB.y.toFixed(2)}" text-anchor="middle" dominant-baseline="central" font-size="16" font-weight="bold" fill="#111">B</text>
+                <text x="${lC.x.toFixed(2)}" y="${lC.y.toFixed(2)}" text-anchor="middle" dominant-baseline="central" font-size="16" font-weight="bold" fill="#111">C</text>
 
-                <polygon points="${p.pts2['D'].pt.x},${p.pts2['D'].pt.y} ${p.pts2['E'].pt.x},${p.pts2['E'].pt.y} ${p.pts2['F'].pt.x},${p.pts2['F'].pt.y}" fill="none" stroke="#333" stroke-width="1.5" stroke-linejoin="round"/>
-                <text x="${p.cx2}" y="${p.cy2}" text-anchor="middle" dominant-baseline="middle" font-size="14" fill="#555">乙</text>
-                <text x="${lD.x}" y="${lD.y}" text-anchor="middle" dominant-baseline="middle" font-size="14">D</text>
-                <text x="${lE.x}" y="${lE.y}" text-anchor="middle" dominant-baseline="middle" font-size="14">E</text>
-                <text x="${lF.x}" y="${lF.y}" text-anchor="middle" dominant-baseline="middle" font-size="14">F</text>
+                <!-- 乙圖 -->
+                <polygon points="${pD.x.toFixed(2)},${pD.y.toFixed(2)} ${pE.x.toFixed(2)},${pE.y.toFixed(2)} ${pF.x.toFixed(2)},${pF.y.toFixed(2)}" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round"/>
+                <text x="${p.incenter2.x.toFixed(2)}" y="${p.incenter2.y.toFixed(2)}" text-anchor="middle" dominant-baseline="central" font-size="16" fill="#444">乙</text>
+                <text x="${lD.x.toFixed(2)}" y="${lD.y.toFixed(2)}" text-anchor="middle" dominant-baseline="central" font-size="16" font-weight="bold" fill="#111">D</text>
+                <text x="${lE.x.toFixed(2)}" y="${lE.y.toFixed(2)}" text-anchor="middle" dominant-baseline="central" font-size="16" font-weight="bold" fill="#111">E</text>
+                <text x="${lF.x.toFixed(2)}" y="${lF.y.toFixed(2)}" text-anchor="middle" dominant-baseline="central" font-size="16" font-weight="bold" fill="#111">F</text>
             </svg>
             `;
         }
 
         // --- 網頁與互動邏輯 ---
-        
         let activeInput = null;
 
         function buildHTML() {
             const problems = [1, 2, 3, 4].map(i => generateProblemData(i));
             let html = '';
-            
+
             problems.forEach(p => {
                 html += `
                     <div class="problem-block">
                         <div class="print-title">全等三角形(旋轉)練習題</div>
-                        <div class="flex items-start text-[11pt] mb-1 leading-snug">
-                            <span class="inline-block bg-slate-700 text-white rounded-full min-w-[20px] h-5 text-center leading-5 mr-2 text-sm italic font-serif flex-shrink-0 print:bg-gray-300 print:text-black">${p.index}</span>
+                        <div class="prompt-text flex items-start text-[11pt] mb-1 leading-snug">
+                            <span class="inline-block bg-slate-700 text-white rounded-full min-w-[20px] h-5 text-center leading-5 mr-1.5 text-sm italic font-serif flex-shrink-0 print:bg-gray-300 print:text-black">${p.index}</span>
                             <span>旋轉甲圖後，可以和乙圖完全疊合。&ang;${p.givenAngleVertex} 是 ${p.givenAngleVal}&deg;，<span class="overline">${p.givenSide1Edge}</span> 是 ${p.givenSide1Val} 公分，<span class="overline">${p.givenSide2Edge}</span> 是 ${p.givenSide2Val} 公分：</span>
                         </div>
                         
-                        <div class="h-[105px] w-full print:h-[90px]">
+                        <div class="svg-wrapper">
                             ${generateSVG(p)}
                         </div>
                         
-                        <div class="pl-7 space-y-1.5 text-[11pt] tracking-wide">
+                        <div class="questions-list pl-6 space-y-1 text-[11pt] tracking-wide">
                             <p>1. &ang;${p.hintVertex} 的對應角是 &ang;${p.M[p.hintVertex]}，&ang;${p.otherVertices[0]} 的對應角是 (&nbsp;<span class="blank-input" data-ans="${p.M[p.otherVertices[0]]}" onclick="openKeypad(this)"></span>&nbsp;)，<br>&nbsp;&nbsp;&nbsp;&nbsp;&ang;${p.otherVertices[1]} 的對應角是 (&nbsp;<span class="blank-input" data-ans="${p.M[p.otherVertices[1]]}" onclick="openKeypad(this)"></span>&nbsp;)。</p>
-                            <p>2. &ang;${p.M[p.givenAngleVertex]} 是 (&nbsp;<span class="blank-input" data-ans="${p.givenAngleVal}" onclick="openKeypad(this)"></span>&nbsp;) 度。</p>
-                            <p>3. <span class="overline">${p.corrSide2}</span> 是 (&nbsp;<span class="blank-input" data-ans="${p.givenSide2Val}" onclick="openKeypad(this)"></span>&nbsp;) 公分，<span class="overline">${p.corrSide1}</span> 是 (&nbsp;<span class="blank-input" data-ans="${p.givenSide1Val}" onclick="openKeypad(this)"></span>&nbsp;) 公分。</p>
+                            <p>2. &ang;${p.M[p.givenAngleVertex]} 是 (&nbsp;<span class="blank-input" data-ans="${p.givenAngleVal}" data-type="num" onclick="openKeypad(this)"></span>&nbsp;) 度。</p>
+                            <p>3. <span class="overline">${p.corrSide2}</span> 是 (&nbsp;<span class="blank-input" data-ans="${p.givenSide2Val}" data-type="num" onclick="openKeypad(this)"></span>&nbsp;) 公分，<span class="overline">${p.corrSide1}</span> 是 (&nbsp;<span class="blank-input" data-ans="${p.givenSide1Val}" data-type="num" onclick="openKeypad(this)"></span>&nbsp;) 公分。</p>
                             <p>4. 點 ${p.q4Vertices[0]} 的對應點是點 (&nbsp;<span class="blank-input" data-ans="${p.M[p.q4Vertices[0]]}" onclick="openKeypad(this)"></span>&nbsp;)，點 ${p.q4Vertices[1]} 的對應點是點<br>&nbsp;&nbsp;&nbsp;&nbsp;(&nbsp;<span class="blank-input" data-ans="${p.M[p.q4Vertices[1]]}" onclick="openKeypad(this)"></span>&nbsp;)，<span class="overline">${p.q4Edge}</span> 的對應邊是 (&nbsp;<span class="blank-input overline-ans" data-ans="${p.corrQ4Edge}" onclick="openKeypad(this)"></span>&nbsp;)。</p>
                         </div>
                     </div>
@@ -375,10 +564,9 @@
         function generateAll() {
             document.getElementById('print-container').innerHTML = buildHTML();
             closeKeypad();
-            
-            // 如果原本在解答模式，重新出題時就關閉
+
             const app = document.getElementById('app');
-            if(app.classList.contains('answer-mode')) {
+            if (app.classList.contains('answer-mode')) {
                 toggleAnswers();
             }
         }
@@ -387,14 +575,13 @@
         function toggleAnswers() {
             const app = document.getElementById('app');
             const btn = document.getElementById('ans-btn');
-            
+
             if (app.classList.contains('answer-mode')) {
                 app.classList.remove('answer-mode');
                 btn.innerHTML = '顯示解答版';
                 btn.classList.replace('bg-orange-500', 'bg-emerald-500');
                 btn.classList.replace('hover:bg-orange-600', 'hover:bg-emerald-600');
-                
-                // 清空作答與顏色
+
                 document.querySelectorAll('.blank-input').forEach(el => {
                     el.innerText = '';
                     el.classList.remove('correct', 'incorrect');
@@ -404,8 +591,7 @@
                 btn.innerHTML = '隱藏解答版 (回到題目)';
                 btn.classList.replace('bg-emerald-500', 'bg-orange-500');
                 btn.classList.replace('hover:bg-emerald-600', 'hover:bg-orange-600');
-                
-                // 填入解答並清除正誤顏色
+
                 document.querySelectorAll('.blank-input').forEach(el => {
                     el.innerText = el.getAttribute('data-ans');
                     el.classList.remove('correct', 'incorrect');
@@ -416,29 +602,34 @@
 
         // --- 核對答案 ---
         function checkAnswers() {
-            // 如果在解答模式則不處理
-            if(document.getElementById('app').classList.contains('answer-mode')) return;
+            if (document.getElementById('app').classList.contains('answer-mode')) return;
 
             document.querySelectorAll('.blank-input').forEach(el => {
-                let userVal = el.innerText.trim();
-                let correctAns = el.getAttribute('data-ans').trim();
-                
+                const userVal = el.innerText.trim();
+                const correctAns = el.getAttribute('data-ans').trim();
+                const isNum = el.getAttribute('data-type') === 'num';
+
                 el.classList.remove('correct', 'incorrect');
-                
+
                 if (userVal !== '') {
-                    if (userVal === correctAns) {
-                        el.classList.add('correct');
+                    let isCorrect = false;
+                    if (isNum) {
+                        // 數值題容許如 6 與 6.0 皆視為正確
+                        const uNum = Number(userVal);
+                        const cNum = Number(correctAns);
+                        isCorrect = !isNaN(uNum) && Math.abs(uNum - cNum) < 1e-6;
                     } else {
-                        el.classList.add('incorrect');
+                        // 頂點與線段嚴格比對順序
+                        isCorrect = (userVal === correctAns);
                     }
+                    el.classList.add(isCorrect ? 'correct' : 'incorrect');
                 }
             });
         }
 
         // --- 小鍵盤操作 ---
         function openKeypad(element) {
-            // 如果是解答模式就不開啟
-            if(document.getElementById('app').classList.contains('answer-mode')) return;
+            if (document.getElementById('app').classList.contains('answer-mode')) return;
 
             if (activeInput) {
                 activeInput.classList.remove('active');
@@ -458,10 +649,9 @@
 
         function typeChar(char) {
             if (activeInput) {
-                // 限制最多字數避免破版
-                if(activeInput.innerText.length < 5) {
+                if (activeInput.innerText.length < 5) {
                     activeInput.innerText += char;
-                    activeInput.classList.remove('correct', 'incorrect'); // 重新輸入時清除顏色
+                    activeInput.classList.remove('correct', 'incorrect');
                 }
             }
         }
@@ -469,15 +659,29 @@
         function delChar() {
             if (activeInput && activeInput.innerText.length > 0) {
                 activeInput.innerText = activeInput.innerText.slice(0, -1);
-                activeInput.classList.remove('correct', 'incorrect'); // 刪除時清除顏色
+                activeInput.classList.remove('correct', 'incorrect');
             }
         }
+
+        // 支援實體鍵盤直接輸入 (在電腦上作答更方便)
+        document.addEventListener('keydown', (e) => {
+            if (!activeInput) return;
+            const key = e.key.toUpperCase();
+            if (/^[0-9.ABCDEF]$/.test(key)) {
+                e.preventDefault();
+                typeChar(key);
+            } else if (e.key === 'Backspace') {
+                e.preventDefault();
+                delChar();
+            } else if (e.key === 'Escape') {
+                closeKeypad();
+            }
+        });
 
         // 點擊空白處關閉鍵盤
         document.addEventListener('click', (e) => {
             const keypad = document.getElementById('keypad');
             if (keypad.classList.contains('show')) {
-                // 如果點擊的不是輸入格，也不是鍵盤本身，就關閉
                 if (!e.target.classList.contains('blank-input') && !keypad.contains(e.target)) {
                     closeKeypad();
                 }
