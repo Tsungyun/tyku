@@ -1,0 +1,1035 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>自訂加減法練習題產生器 (支援整數與小數)</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 html2pdf.js 以支援 PDF 匯出 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" integrity="sha512-GsLlZN/3F2ErC5ifS5QtgpiJtWd43JWSuIgh7mbzZ8zBps+dvLusV+eNQATqgA/HdeKFVgA5v3S/cIrLF7QnIg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    
+    <style>
+        /* 網頁畫面上顯示的直式算式樣式 */
+        .vertical-math {
+            font-family: 'Courier New', Courier, monospace;
+            display: inline-block;
+            text-align: right;
+            font-size: 1.2rem;
+            line-height: 1.5;
+            padding: 1rem 1.25rem;
+            background-color: #f9fafb;
+            border-radius: 0.5rem;
+            border: 1px solid #e5e7eb;
+            white-space: nowrap;
+            overflow-x: auto;
+            max-width: 100%;
+            min-width: 130px;
+        }
+        .math-row {
+            display: flex;
+            justify-content: flex-end;
+            padding: 0 0.25rem 0 1.5rem;
+            position: relative;
+        }
+        .math-line {
+            border-bottom: 2px solid #374151;
+            margin: 0.5rem 0;
+            width: 100%;
+        }
+        .letter-spacing-wide {
+            letter-spacing: 0.22em;
+        }
+        /* 隱藏區塊，專門用於在背景建構 PDF 排版 */
+        #pdf-export-container {
+            position: absolute;
+            top: -9999px;
+            left: -9999px;
+            opacity: 0;
+            pointer-events: none;
+        }
+        
+        /* 自訂設定區塊的切換動畫過渡 */
+        .settings-panel {
+            transition: all 0.3s ease-in-out;
+        }
+
+        /* 隱藏原生數字輸入框的上下箭頭 */
+        input[type="text"].custom-input::-webkit-outer-spin-button,
+        input[type="text"].custom-input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen p-4 md:p-8 font-sans text-gray-800">
+
+    <!-- 提示訊息框 (取代 alert) -->
+    <div id="toast-message" class="fixed top-5 right-5 z-[10000] hidden bg-red-600 text-white px-5 py-3 rounded-xl shadow-lg font-bold text-sm transition-opacity duration-300"></div>
+
+    <div class="max-w-6xl mx-auto bg-white p-6 md:p-8 rounded-2xl shadow-xl border border-gray-100">
+        
+        <div id="controls-section">
+            <h1 class="text-3xl md:text-4xl font-bold text-center mb-2 text-indigo-600 tracking-wide">自訂加減法練習題產生器</h1>
+            <p class="text-center text-gray-500 mb-8 font-medium">支援整數與小數（一至四位） / 橫向 A4 對半裁切 / 線上互動核對</p>
+            
+            <!-- 題目類型選擇 -->
+            <div class="flex justify-center mb-6">
+                <div class="bg-gray-100 p-1 rounded-xl inline-flex shadow-inner">
+                    <button id="mode-add" class="mode-btn px-5 sm:px-6 py-2 rounded-lg font-bold text-indigo-600 bg-white shadow-sm transition-all">加法練習</button>
+                    <button id="mode-sub" class="mode-btn px-5 sm:px-6 py-2 rounded-lg font-bold text-gray-500 hover:text-gray-700 transition-all">減法練習</button>
+                    <button id="mode-mix" class="mode-btn px-5 sm:px-6 py-2 rounded-lg font-bold text-gray-500 hover:text-gray-700 transition-all">混合練習</button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                <!-- 加法設定區塊 -->
+                <div id="panel-add" class="settings-panel bg-blue-50/50 p-5 rounded-xl border border-blue-100 shadow-sm h-full">
+                    <h3 class="font-bold text-blue-700 mb-3 text-lg border-b border-blue-200 pb-2">➕ 加法設定</h3>
+                    
+                    <div class="mb-4">
+                        <label class="block text-sm font-bold text-gray-700 mb-2">出題模式：</label>
+                        <select id="add-generation-mode" class="w-full border border-gray-300 bg-white rounded-lg shadow-sm focus:border-blue-500 focus:ring-blue-500 p-2 text-base font-medium">
+                            <option value="digits">按「位數與小數」亂數出題</option>
+                            <option value="maxSum">按「總和範圍」出題</option>
+                        </select>
+                    </div>
+
+                    <!-- 加法：按位數與小數 -->
+                    <div id="add-settings-digits" class="space-y-4">
+                        <!-- 被加數 -->
+                        <div class="bg-white/80 p-3 rounded-lg border border-blue-100">
+                            <div class="font-bold text-gray-700 mb-2 text-sm">被加數設定</div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div>
+                                    <label class="block text-xs text-gray-500 mb-1">整數部分</label>
+                                    <select id="augend-digits" class="w-full border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 p-1.5 text-sm bg-white">
+                                        <option value="0">0 (純小數)</option>
+                                        <option value="1">1 位數</option>
+                                        <option value="2">2 位數</option>
+                                        <option value="3" selected>3 位數</option>
+                                        <option value="4">4 位數</option>
+                                        <option value="5">5 位數</option>
+                                        <option value="6">6 位數</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-xs text-gray-500 mb-1">小數部分</label>
+                                    <select id="augend-decimals" class="w-full border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 p-1.5 text-sm bg-white text-blue-700 font-medium">
+                                        <option value="0" selected>整數 (無小數)</option>
+                                        <option value="1">到小數一位</option>
+                                        <option value="2">到小數二位</option>
+                                        <option value="3">到小數三位</option>
+                                        <option value="4">到小數四位</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 加數 -->
+                        <div class="bg-white/80 p-3 rounded-lg border border-blue-100">
+                            <div class="font-bold text-gray-700 mb-2 text-sm">加數設定</div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div>
+                                    <label class="block text-xs text-gray-500 mb-1">整數部分</label>
+                                    <select id="addend-digits" class="w-full border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 p-1.5 text-sm bg-white">
+                                        <option value="0">0 (純小數)</option>
+                                        <option value="1">1 位數</option>
+                                        <option value="2" selected>2 位數</option>
+                                        <option value="3">3 位數</option>
+                                        <option value="4">4 位數</option>
+                                        <option value="5">5 位數</option>
+                                        <option value="6">6 位數</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-xs text-gray-500 mb-1">小數部分</label>
+                                    <select id="addend-decimals" class="w-full border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 p-1.5 text-sm bg-white text-blue-700 font-medium">
+                                        <option value="0" selected>整數 (無小數)</option>
+                                        <option value="1">到小數一位</option>
+                                        <option value="2">到小數二位</option>
+                                        <option value="3">到小數三位</option>
+                                        <option value="4">到小數四位</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        <p class="text-xs text-gray-500">* 可自由搭配整數與小數（例如：整數 + 小數二位，或純小數相加）。</p>
+                    </div>
+
+                    <!-- 加法：按總和範圍 -->
+                    <div id="add-settings-max" class="hidden space-y-3 bg-white/80 p-3.5 rounded-lg border border-blue-100">
+                        <div class="flex items-center justify-between gap-2">
+                            <label class="font-bold text-gray-600 text-sm">和的範圍：</label>
+                            <select id="add-max-value" class="border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 p-1.5 w-44 text-sm bg-white">
+                                <option value="10">10 以內</option>
+                                <option value="100">100 以內</option>
+                                <option value="1000" selected>1,000 以內</option>
+                                <option value="10000">1 萬以內</option>
+                                <option value="100000">10 萬以內</option>
+                                <option value="1000000">100 萬以內</option>
+                                <option value="10000000">1,000 萬以內</option>
+                                <option value="100000000">1 億以內</option>
+                            </select>
+                        </div>
+                        <div class="flex items-center justify-between gap-2">
+                            <label class="font-bold text-gray-600 text-sm">數值類型：</label>
+                            <select id="add-max-decimals" class="border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 p-1.5 w-44 text-sm bg-white text-blue-700 font-medium">
+                                <option value="0" selected>整數 (無小數)</option>
+                                <option value="1">到小數一位</option>
+                                <option value="2">到小數二位</option>
+                                <option value="3">到小數三位</option>
+                                <option value="4">到小數四位</option>
+                            </select>
+                        </div>
+                        <p class="text-xs text-gray-500 mt-2">* 系統將自動產生相加不超過此範圍的兩個數字。</p>
+                    </div>
+                </div>
+
+                <!-- 減法設定區塊 -->
+                <div id="panel-sub" class="settings-panel bg-red-50/50 p-5 rounded-xl border border-red-100 shadow-sm opacity-50 pointer-events-none h-full">
+                    <h3 class="font-bold text-red-700 mb-3 text-lg border-b border-red-200 pb-2">➖ 減法設定</h3>
+                    
+                    <div class="space-y-4">
+                        <!-- 被減數 -->
+                        <div class="bg-white/80 p-3 rounded-lg border border-red-100">
+                            <div class="font-bold text-gray-700 mb-2 text-sm">被減數設定</div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div>
+                                    <label class="block text-xs text-gray-500 mb-1">整數部分</label>
+                                    <select id="minuend-digits" class="w-full border border-gray-300 rounded-md shadow-sm focus:ring-red-500 p-1.5 text-sm bg-white">
+                                        <option value="0">0 (純小數)</option>
+                                        <option value="1">1 位數</option>
+                                        <option value="2">2 位數</option>
+                                        <option value="3" selected>3 位數</option>
+                                        <option value="4">4 位數</option>
+                                        <option value="5">5 位數</option>
+                                        <option value="6">6 位數</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-xs text-gray-500 mb-1">小數部分</label>
+                                    <select id="minuend-decimals" class="w-full border border-gray-300 rounded-md shadow-sm focus:ring-red-500 p-1.5 text-sm bg-white text-red-700 font-medium">
+                                        <option value="0" selected>整數 (無小數)</option>
+                                        <option value="1">到小數一位</option>
+                                        <option value="2">到小數二位</option>
+                                        <option value="3">到小數三位</option>
+                                        <option value="4">到小數四位</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 減數 -->
+                        <div class="bg-white/80 p-3 rounded-lg border border-red-100">
+                            <div class="font-bold text-gray-700 mb-2 text-sm">減數設定</div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div>
+                                    <label class="block text-xs text-gray-500 mb-1">整數部分</label>
+                                    <select id="subtrahend-digits" class="w-full border border-gray-300 rounded-md shadow-sm focus:ring-red-500 p-1.5 text-sm bg-white">
+                                        <option value="0">0 (純小數)</option>
+                                        <option value="1">1 位數</option>
+                                        <option value="2" selected>2 位數</option>
+                                        <option value="3">3 位數</option>
+                                        <option value="4">4 位數</option>
+                                        <option value="5">5 位數</option>
+                                        <option value="6">6 位數</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-xs text-gray-500 mb-1">小數部分</label>
+                                    <select id="subtrahend-decimals" class="w-full border border-gray-300 rounded-md shadow-sm focus:ring-red-500 p-1.5 text-sm bg-white text-red-700 font-medium">
+                                        <option value="0" selected>整數 (無小數)</option>
+                                        <option value="1">到小數一位</option>
+                                        <option value="2">到小數二位</option>
+                                        <option value="3">到小數三位</option>
+                                        <option value="4">到小數四位</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="pt-1">
+                            <label class="block text-sm font-bold text-gray-700 mb-1.5">差的結果設定：</label>
+                            <select id="sub-result-type" class="w-full border border-gray-300 rounded-lg shadow-sm focus:border-red-500 focus:ring-red-500 p-2 text-sm font-medium text-red-700 bg-white">
+                                <option value="positive">只允許正數 (大減小)</option>
+                                <option value="negative">只允許負數 (小減大)</option>
+                                <option value="mixed">正負數隨機出現</option>
+                            </select>
+                            <p class="text-xs text-gray-500 mt-1.5">* 選定後，系統將按設定自動調整被減數與減數大小關係。</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 按鈕區塊 -->
+            <div class="flex flex-wrap justify-center gap-3 sm:gap-4 mb-10 border-t border-gray-200 pt-8">
+                <button id="btn-generate" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-7 rounded-xl shadow-md transition duration-200 transform hover:-translate-y-0.5 text-base sm:text-lg">
+                    🎲 產生新題目
+                </button>
+                <button id="btn-show-answer" class="bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-3 px-7 rounded-xl shadow-md transition duration-200 transform hover:-translate-y-0.5 text-base sm:text-lg">
+                    👀 顯示計算過程
+                </button>
+                <button id="btn-export-q" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition duration-200 transform hover:-translate-y-0.5 flex items-center text-base">
+                    <span>📄 匯出題目 (PDF)</span>
+                </button>
+                <button id="btn-export-a" class="bg-purple-500 hover:bg-purple-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition duration-200 transform hover:-translate-y-0.5 flex items-center text-base">
+                    <span>📝 匯出解答 (PDF)</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 網頁上的題目顯示區 (依照螢幕大小動態排版 1 ~ 4 欄) -->
+        <div id="questions-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <!-- 題目將透過 JavaScript 動態生成 -->
+        </div>
+    </div>
+
+    <!-- 專屬版權宣告頁尾 (乾淨、單行設計) -->
+    <div class="text-center text-gray-400 text-sm mt-8 mb-4 tracking-wider">
+        &copy; 谷宗芸老師設計 / AI 輔助生成
+    </div>
+
+    <!-- 用於暫存 PDF 排版的隱藏容器 -->
+    <div id="pdf-export-container"></div>
+
+    <script>
+        // DOM 元素選取
+        const questionsContainer = document.getElementById('questions-container');
+        const pdfExportContainer = document.getElementById('pdf-export-container');
+        const toastEl = document.getElementById('toast-message');
+        
+        const btnGenerate = document.getElementById('btn-generate');
+        const btnShowAnswer = document.getElementById('btn-show-answer');
+        const btnExportQ = document.getElementById('btn-export-q');
+        const btnExportA = document.getElementById('btn-export-a');
+        
+        // 設定相關 DOM
+        const modeBtns = document.querySelectorAll('.mode-btn');
+        const panelAdd = document.getElementById('panel-add');
+        const panelSub = document.getElementById('panel-sub');
+        
+        const addGenMode = document.getElementById('add-generation-mode');
+        const addSettingsDigits = document.getElementById('add-settings-digits');
+        const addSettingsMax = document.getElementById('add-settings-max');
+        
+        let currentMode = 'add'; // 'add', 'sub', 'mix'
+        let currentQuestions = [];
+        let answersShown = false;
+        let activeInput = null;
+
+        // 顯示非阻塞式通知訊息 (取代 alert)
+        function showToast(msg) {
+            toastEl.textContent = msg;
+            toastEl.classList.remove('hidden');
+            setTimeout(() => {
+                toastEl.classList.add('hidden');
+            }, 3500);
+        }
+
+        // 防呆連動：若選擇「0 (純小數)」但小數位數為 0，自動切換成小數一位
+        const digitDecimalPairs = [
+            ['augend-digits', 'augend-decimals'],
+            ['addend-digits', 'addend-decimals'],
+            ['minuend-digits', 'minuend-decimals'],
+            ['subtrahend-digits', 'subtrahend-decimals']
+        ];
+
+        digitDecimalPairs.forEach(([digitId, decId]) => {
+            const digitSel = document.getElementById(digitId);
+            const decSel = document.getElementById(decId);
+
+            digitSel.addEventListener('change', () => {
+                if (digitSel.value === '0' && decSel.value === '0') {
+                    decSel.value = '1';
+                }
+            });
+
+            decSel.addEventListener('change', () => {
+                if (decSel.value === '0' && digitSel.value === '0') {
+                    digitSel.value = '1';
+                }
+            });
+        });
+
+        // ====== 建立迷你螢幕小鍵盤 (支援負號與小數點) ======
+        const keypad = document.createElement('div');
+        keypad.id = 'mini-keypad';
+        keypad.className = 'hidden absolute bg-slate-50 shadow-xl border border-gray-300 rounded-xl p-2 z-[9999] select-none';
+        keypad.style.width = '164px'; 
+        keypad.innerHTML = `
+            <div class="grid grid-cols-3 gap-1.5 text-sm font-bold text-gray-700">
+                <button class="kp-btn bg-white hover:bg-indigo-100 border border-gray-200 py-1.5 rounded-lg shadow-sm transition">1</button>
+                <button class="kp-btn bg-white hover:bg-indigo-100 border border-gray-200 py-1.5 rounded-lg shadow-sm transition">2</button>
+                <button class="kp-btn bg-white hover:bg-indigo-100 border border-gray-200 py-1.5 rounded-lg shadow-sm transition">3</button>
+                <button class="kp-btn bg-white hover:bg-indigo-100 border border-gray-200 py-1.5 rounded-lg shadow-sm transition">4</button>
+                <button class="kp-btn bg-white hover:bg-indigo-100 border border-gray-200 py-1.5 rounded-lg shadow-sm transition">5</button>
+                <button class="kp-btn bg-white hover:bg-indigo-100 border border-gray-200 py-1.5 rounded-lg shadow-sm transition">6</button>
+                <button class="kp-btn bg-white hover:bg-indigo-100 border border-gray-200 py-1.5 rounded-lg shadow-sm transition">7</button>
+                <button class="kp-btn bg-white hover:bg-indigo-100 border border-gray-200 py-1.5 rounded-lg shadow-sm transition">8</button>
+                <button class="kp-btn bg-white hover:bg-indigo-100 border border-gray-200 py-1.5 rounded-lg shadow-sm transition">9</button>
+                <button class="kp-btn bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 py-1.5 rounded-lg shadow-sm transition">-</button>
+                <button class="kp-btn bg-white hover:bg-indigo-100 border border-gray-200 py-1.5 rounded-lg shadow-sm transition">0</button>
+                <button class="kp-btn bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 py-1.5 rounded-lg shadow-sm transition">.</button>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5 mt-1.5 font-bold">
+                <button class="kp-btn bg-yellow-50 text-yellow-700 hover:bg-yellow-100 border border-yellow-200 py-1.5 rounded-lg shadow-sm text-xs transition">⌫</button>
+                <button class="kp-btn bg-red-50 text-red-600 hover:bg-red-100 border border-red-200 py-1.5 rounded-lg shadow-sm text-xs transition">清除</button>
+                <button class="kp-close bg-slate-200 hover:bg-slate-300 text-slate-700 py-1.5 rounded-lg shadow-sm text-xs transition">收起</button>
+            </div>
+        `;
+        document.body.appendChild(keypad);
+
+        // 小鍵盤事件綁定
+        keypad.addEventListener('click', (e) => {
+            if (!activeInput) return;
+            const target = e.target;
+
+            if (target.classList.contains('kp-btn')) {
+                const val = target.innerText;
+                if (val === '清除') {
+                    activeInput.value = '';
+                } else if (val === '⌫') {
+                    activeInput.value = activeInput.value.slice(0, -1);
+                } else if (val === '.') {
+                    // 避免重複輸入小數點
+                    if (!activeInput.value.includes('.')) {
+                        if (activeInput.value === '' || activeInput.value === '-') {
+                            activeInput.value += '0.';
+                        } else {
+                            activeInput.value += '.';
+                        }
+                    }
+                } else if (val === '-') {
+                    // 負號只允許放在最前面，再次點擊則切換正負
+                    if (activeInput.value.startsWith('-')) {
+                        activeInput.value = activeInput.value.slice(1);
+                    } else {
+                        activeInput.value = '-' + activeInput.value;
+                    }
+                } else {
+                    activeInput.value += val;
+                }
+            } else if (target.classList.contains('kp-close')) {
+                hideKeypad();
+            }
+        });
+
+        // 點擊空白處關閉小鍵盤
+        document.addEventListener('click', (e) => {
+            if (activeInput && e.target !== activeInput && !keypad.contains(e.target)) {
+                hideKeypad();
+            }
+        });
+
+        function showKeypad(e, inputEl) {
+            e.stopPropagation();
+            activeInput = inputEl;
+            
+            const rect = inputEl.getBoundingClientRect();
+            let top = rect.bottom + window.scrollY + 6;
+            let left = rect.left + window.scrollX;
+
+            if (left + 170 > window.innerWidth) {
+                left = Math.max(8, window.innerWidth - 174);
+            }
+
+            keypad.style.top = top + 'px';
+            keypad.style.left = left + 'px';
+            keypad.classList.remove('hidden');
+        }
+
+        function hideKeypad() {
+            keypad.classList.add('hidden');
+            activeInput = null;
+        }
+        // ===================================
+
+        // UI 互動：切換主模式 (加法/減法/混合)
+        modeBtns.forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                modeBtns.forEach(b => {
+                    b.classList.remove('bg-white', 'shadow-sm', 'text-indigo-600');
+                    b.classList.add('text-gray-500');
+                });
+                const target = e.target;
+                target.classList.remove('text-gray-500');
+                target.classList.add('bg-white', 'shadow-sm', 'text-indigo-600');
+                
+                currentMode = target.id.replace('mode-', '');
+                
+                if (currentMode === 'add') {
+                    panelAdd.classList.remove('opacity-50', 'pointer-events-none');
+                    panelSub.classList.add('opacity-50', 'pointer-events-none');
+                } else if (currentMode === 'sub') {
+                    panelSub.classList.remove('opacity-50', 'pointer-events-none');
+                    panelAdd.classList.add('opacity-50', 'pointer-events-none');
+                } else {
+                    panelAdd.classList.remove('opacity-50', 'pointer-events-none');
+                    panelSub.classList.remove('opacity-50', 'pointer-events-none');
+                }
+            });
+        });
+
+        // UI 互動：切換加法出題模式 (位數 vs 總和範圍)
+        addGenMode.addEventListener('change', (e) => {
+            if (e.target.value === 'digits') {
+                addSettingsDigits.classList.remove('hidden');
+                addSettingsMax.classList.add('hidden');
+            } else {
+                addSettingsDigits.classList.add('hidden');
+                addSettingsMax.classList.remove('hidden');
+            }
+        });
+
+        // ====== 高精度小數與大數運算輔助函式 (使用 BigInt 避免浮點數誤差) ======
+
+        // 產生特定位數的隨機數字串 (首位 1-9)
+        function getRandomIntString(digits) {
+            if (digits <= 0) return '0';
+            let result = (Math.floor(Math.random() * 9) + 1).toString();
+            for (let i = 1; i < digits; i++) {
+                result += Math.floor(Math.random() * 10).toString();
+            }
+            return result;
+        }
+
+        // 產生指定整數位數與小數位數的隨機數物件 { str, decimals }
+        function getRandomDecimalObj(intDigits, decPlaces) {
+            // 若兩者皆為 0，防呆改為 1 位整數
+            const safeIntDigits = (intDigits === 0 && decPlaces === 0) ? 1 : intDigits;
+            const intPart = getRandomIntString(safeIntDigits);
+
+            if (decPlaces === 0) {
+                return { str: intPart, decimals: 0 };
+            }
+
+            // 小數部分：最後一位保證為 1-9，確保確實為「到小數第 N 位」
+            let decPart = '';
+            for (let i = 0; i < decPlaces - 1; i++) {
+                decPart += Math.floor(Math.random() * 10).toString();
+            }
+            decPart += (Math.floor(Math.random() * 9) + 1).toString();
+
+            return { str: `${intPart}.${decPart}`, decimals: decPlaces };
+        }
+
+        // 將數值字串依目標小數位數轉為放大後的 BigInt
+        function toScaledBigInt(numStr, targetDecimals) {
+            const isNeg = numStr.startsWith('-');
+            const clean = isNeg ? numStr.slice(1) : numStr;
+            const parts = clean.split('.');
+            const intPart = parts[0] || '0';
+            const decPart = (parts[1] || '').padEnd(targetDecimals, '0').slice(0, targetDecimals);
+            const val = BigInt(intPart + decPart);
+            return isNeg ? -val : val;
+        }
+
+        // 將放大後的 BigInt 轉回格式化字串
+        // keepTrailingZeros = true 時保留完整小數位 (供直式對齊使用)
+        function formatScaledBigInt(scaledVal, decimals, keepTrailingZeros = false) {
+            const isNeg = scaledVal < 0n;
+            const absStr = (isNeg ? -scaledVal : scaledVal).toString();
+
+            if (decimals === 0) {
+                return (isNeg ? '-' : '') + absStr;
+            }
+
+            const padded = absStr.padStart(decimals + 1, '0');
+            const intPart = padded.slice(0, -decimals);
+            let decPart = padded.slice(-decimals);
+
+            if (!keepTrailingZeros) {
+                decPart = decPart.replace(/0+$/, '');
+            }
+
+            const sign = isNeg ? '-' : '';
+            return decPart.length > 0 ? `${sign}${intPart}.${decPart}` : `${sign}${intPart}`;
+        }
+
+        // 正規化使用者輸入或答案字串以便比對 (例如 "1.50" 與 "1.5" 視為相等)
+        function normalizeDecimalAnswer(inputStr) {
+            let s = inputStr.trim();
+            if (!/^-?\d+(\.\d+)?$/.test(s)) return null;
+
+            const isNeg = s.startsWith('-');
+            if (isNeg) s = s.slice(1);
+
+            let [intPart, decPart = ''] = s.split('.');
+            intPart = intPart.replace(/^0+/, '') || '0';
+            decPart = decPart.replace(/0+$/, '');
+
+            // -0 正規化為 0
+            if (intPart === '0' && decPart === '') {
+                return '0';
+            }
+
+            return (isNeg ? '-' : '') + (decPart ? `${intPart}.${decPart}` : intPart);
+        }
+
+        // 建立標準題目物件
+        function buildQuestionObject(obj1, obj2, op) {
+            const maxDecimals = Math.max(obj1.decimals, obj2.decimals);
+            const val1 = toScaledBigInt(obj1.str, maxDecimals);
+            const val2 = toScaledBigInt(obj2.str, maxDecimals);
+            const resVal = op === '+' ? (val1 + val2) : (val1 - val2);
+
+            return {
+                str1: obj1.str,
+                str2: obj2.str,
+                dec1: obj1.decimals,
+                dec2: obj2.decimals,
+                maxDecimals,
+                op,
+                isNegative: resVal < 0n,
+                resultStr: formatScaledBigInt(resVal, maxDecimals, false),
+                resultAlignedStr: formatScaledBigInt(resVal, maxDecimals, true)
+            };
+        }
+
+        // 產生單一加法題目
+        function generateAddQuestion(usedNumbers) {
+            const mode = addGenMode.value;
+            let obj1, obj2;
+            let attempts = 0;
+            const maxAttempts = 120;
+            
+            while (attempts < maxAttempts) {
+                if (mode === 'digits') {
+                    const d1 = parseInt(document.getElementById('augend-digits').value, 10);
+                    const dec1 = parseInt(document.getElementById('augend-decimals').value, 10);
+                    const d2 = parseInt(document.getElementById('addend-digits').value, 10);
+                    const dec2 = parseInt(document.getElementById('addend-decimals').value, 10);
+
+                    obj1 = getRandomDecimalObj(d1, dec1);
+                    obj2 = getRandomDecimalObj(d2, dec2);
+                } else {
+                    // 總和範圍模式 (支援整數與小數)
+                    const maxVal = parseInt(document.getElementById('add-max-value').value, 10);
+                    const decPlaces = parseInt(document.getElementById('add-max-decimals').value, 10);
+                    const scaleFactor = Math.pow(10, decPlaces);
+                    const maxScaled = maxVal * scaleFactor;
+
+                    const targetSum = Math.floor(Math.random() * (maxScaled - 1)) + 2;
+                    const part1 = Math.floor(Math.random() * (targetSum - 1)) + 1;
+                    const part2 = targetSum - part1;
+
+                    // 若指定小數位數，盡量避免尾數為 0 (讓題目確實符合小數位數)
+                    if (decPlaces > 0 && attempts < 80 && (part1 % 10 === 0 || part2 % 10 === 0)) {
+                        attempts++;
+                        continue;
+                    }
+
+                    const s1 = formatScaledBigInt(BigInt(part1), decPlaces, false);
+                    const s2 = formatScaledBigInt(BigInt(part2), decPlaces, false);
+                    obj1 = { str: s1, decimals: s1.includes('.') ? s1.split('.')[1].length : 0 };
+                    obj2 = { str: s2, decimals: s2.includes('.') ? s2.split('.')[1].length : 0 };
+                }
+
+                const key1 = normalizeDecimalAnswer(obj1.str);
+                const key2 = normalizeDecimalAnswer(obj2.str);
+
+                if (!usedNumbers.has(key1) && !usedNumbers.has(key2) && key1 !== key2) {
+                    break;
+                }
+                attempts++;
+            }
+            
+            usedNumbers.add(normalizeDecimalAnswer(obj1.str));
+            usedNumbers.add(normalizeDecimalAnswer(obj2.str));
+            return buildQuestionObject(obj1, obj2, '+');
+        }
+
+        // 產生單一減法題目
+        function generateSubQuestion(usedNumbers) {
+            const d1 = parseInt(document.getElementById('minuend-digits').value, 10);
+            const dec1 = parseInt(document.getElementById('minuend-decimals').value, 10);
+            const d2 = parseInt(document.getElementById('subtrahend-digits').value, 10);
+            const dec2 = parseInt(document.getElementById('subtrahend-decimals').value, 10);
+            const resType = document.getElementById('sub-result-type').value;
+            
+            let obj1, obj2;
+            let attempts = 0;
+            const maxAttempts = 120;
+            
+            while (attempts < maxAttempts) {
+                obj1 = getRandomDecimalObj(d1, dec1);
+                obj2 = getRandomDecimalObj(d2, dec2);
+
+                const maxDec = Math.max(obj1.decimals, obj2.decimals);
+                const v1 = toScaledBigInt(obj1.str, maxDec);
+                const v2 = toScaledBigInt(obj2.str, maxDec);
+                
+                // 依照設定強制調整兩數大小關係
+                if (resType === 'positive' && v1 < v2) {
+                    const temp = obj1;
+                    obj1 = obj2;
+                    obj2 = temp;
+                } else if (resType === 'negative' && v1 > v2) {
+                    const temp = obj1;
+                    obj1 = obj2;
+                    obj2 = temp;
+                }
+
+                const key1 = normalizeDecimalAnswer(obj1.str);
+                const key2 = normalizeDecimalAnswer(obj2.str);
+
+                // 確保數字尚未重複且兩數不相等 (避免正負要求出現 0)
+                if (!usedNumbers.has(key1) && !usedNumbers.has(key2) && key1 !== key2) {
+                    break;
+                }
+                attempts++;
+            }
+            
+            usedNumbers.add(normalizeDecimalAnswer(obj1.str));
+            usedNumbers.add(normalizeDecimalAnswer(obj2.str));
+            return buildQuestionObject(obj1, obj2, '-');
+        }
+
+        // 產生 8 題測驗
+        function generateQuestions() {
+            hideKeypad();
+            currentQuestions = [];
+            const usedNumbers = new Set();
+            
+            for (let i = 0; i < 8; i++) {
+                let isAdd = true;
+                
+                if (currentMode === 'add') {
+                    isAdd = true;
+                } else if (currentMode === 'sub') {
+                    isAdd = false;
+                } else {
+                    isAdd = Math.random() > 0.5;
+                }
+                
+                if (isAdd) {
+                    currentQuestions.push(generateAddQuestion(usedNumbers));
+                } else {
+                    currentQuestions.push(generateSubQuestion(usedNumbers));
+                }
+            }
+            
+            answersShown = false;
+            renderQuestionsForWeb();
+        }
+
+        // 產生小數點對齊用的右側補空白字串 (使用不換行空格 \u00A0 確保等寬字體對齊)
+        function padRightForAlignment(numStr, numDecimals, maxDecimals) {
+            if (maxDecimals === 0) return numStr;
+            if (numDecimals === 0) {
+                // 整數與小數對齊：需補 1 格小數點位置 + maxDecimals 格小數位置
+                return numStr + '\u00A0'.repeat(1 + maxDecimals);
+            }
+            const missing = maxDecimals - numDecimals;
+            return numStr + '\u00A0'.repeat(Math.max(0, missing));
+        }
+
+        // 產生直式加減法的 HTML (支援小數點對齊；isCompact 決定是否為 PDF 微縮版)
+        function generateVerticalMathHTML(q, isCompact = false) {
+            const aligned1 = padRightForAlignment(q.str1, q.dec1, q.maxDecimals);
+            const aligned2 = padRightForAlignment(q.str2, q.dec2, q.maxDecimals);
+            const alignedRes = q.resultAlignedStr;
+            const opSign = q.op;
+
+            // 計算最長字元數，過長時自動微調字距避免溢出
+            const maxLen = Math.max(aligned1.length, aligned2.length, alignedRes.length);
+            
+            if (isCompact) {
+                // =============== PDF 專用的緊湊版 =================
+                const fontSize = maxLen >= 9 ? '12px' : '14px';
+                const letterSpacing = maxLen >= 9 ? '0.1em' : '0.18em';
+
+                let html = `<div style="font-family: 'Courier New', Courier, monospace; text-align: right; font-size: ${fontSize}; line-height: 1.25; white-space: nowrap; display: flex; flex-direction: column; align-items: flex-end; min-width: 120px;">`;
+                
+                // 第一列：數字一
+                html += `<div style="display: flex; justify-content: flex-end; letter-spacing: ${letterSpacing}; width: 100%; padding-left: 18px;">${aligned1}</div>`;
+                
+                // 第二列：運算符號 + 數字二
+                html += `<div style="display: flex; justify-content: flex-end; position: relative; width: 100%; align-items: center; margin-top: 2px; padding-left: 18px;">`;
+                html += `<span style="position: absolute; left: 0; color: #6b7280; font-weight: bold;">${opSign}</span>`;
+                html += `<span style="letter-spacing: ${letterSpacing};">${aligned2}</span>`;
+                html += `</div>`;
+                
+                // 分隔線
+                html += `<div style="border-bottom: 2px solid #374151; margin: 5px 0; width: 100%;"></div>`;
+                
+                // 結果列
+                html += `<div style="display: flex; justify-content: flex-end; letter-spacing: ${letterSpacing}; font-weight: bold; color: #2563eb; width: 100%; padding-left: 18px;">`;
+                if (q.isNegative) {
+                    html += `<span style="color: #ef4444;">-</span>${alignedRes.slice(1)}`;
+                } else {
+                    html += alignedRes;
+                }
+                html += `</div></div>`;
+                
+                return html;
+            } else {
+                // =============== Web 畫面的標準版 =================
+                const sizeClass = maxLen >= 9 ? 'text-base' : 'text-lg';
+                const spacingStyle = maxLen >= 9 ? 'letter-spacing: 0.12em;' : 'letter-spacing: 0.22em;';
+
+                let html = `<div class="vertical-math ${sizeClass}">`;
+                
+                // 第一列
+                html += `<div class="math-row" style="${spacingStyle}">${aligned1}</div>`;
+                
+                // 第二列
+                html += `<div class="math-row">`;
+                html += `<span class="absolute left-1 text-gray-400 font-bold">${opSign}</span>`;
+                html += `<span style="${spacingStyle}">${aligned2}</span>`;
+                html += `</div>`;
+                
+                // 分隔線
+                html += `<div class="math-line"></div>`;
+                
+                // 結果列
+                html += `<div class="math-row font-bold text-blue-600" style="${spacingStyle}">`;
+                if (q.isNegative) {
+                    html += `<span class="text-red-500">-</span>${alignedRes.slice(1)}`;
+                } else {
+                    html += alignedRes;
+                }
+                html += `</div></div>`;
+                
+                return html;
+            }
+        }
+
+        // 渲染網頁畫面上的題目
+        function renderQuestionsForWeb() {
+            questionsContainer.innerHTML = ''; 
+
+            currentQuestions.forEach((q, index) => {
+                const card = document.createElement('div');
+                card.className = 'bg-white border-2 border-gray-100 p-5 rounded-xl shadow-sm hover:shadow-md transition-shadow flex flex-col h-full relative';
+
+                // 標題與橫式算式
+                const header = document.createElement('div');
+                const totalStrLen = q.str1.length + q.str2.length;
+                const headerFontClass = totalStrLen > 12 ? 'text-base' : 'text-lg';
+                header.className = `${headerFontClass} font-semibold text-gray-700 mb-2 border-b-2 border-gray-50 pb-2 break-all leading-snug`;
+                
+                const opColor = q.op === '+' ? 'text-blue-500' : 'text-red-500';
+                header.innerHTML = `<span class="text-indigo-500 mr-1.5 text-lg">(${index + 1})</span>${q.str1} <span class="${opColor} mx-0.5">${q.op}</span> ${q.str2} = `;
+                card.appendChild(header);
+
+                // --- 互動式作答區 ---
+                const interactiveDiv = document.createElement('div');
+                interactiveDiv.className = 'flex flex-col gap-2 mt-1';
+
+                const answerInput = document.createElement('input');
+                answerInput.type = 'text';
+                answerInput.readOnly = true; 
+                answerInput.className = 'custom-input w-full border-2 border-indigo-100 rounded-lg px-2.5 py-1.5 text-right font-mono text-base font-bold text-indigo-700 bg-indigo-50/30 focus:outline-none focus:border-indigo-400 cursor-pointer placeholder-gray-300';
+                answerInput.placeholder = '點此作答';
+                answerInput.addEventListener('click', (e) => showKeypad(e, answerInput));
+
+                const actionDiv = document.createElement('div');
+                actionDiv.className = 'flex justify-end items-center gap-2';
+
+                const checkBtn = document.createElement('button');
+                checkBtn.className = 'bg-indigo-100 text-indigo-700 px-3 py-1 rounded-md hover:bg-indigo-200 font-bold text-xs whitespace-nowrap transition-colors shadow-sm';
+                checkBtn.innerText = '核對';
+
+                const feedbackIcon = document.createElement('span');
+                feedbackIcon.className = 'text-lg font-bold ml-1 w-5 text-center inline-block';
+                feedbackIcon.innerHTML = ''; 
+
+                checkBtn.addEventListener('click', () => {
+                    hideKeypad();
+                    const rawAns = answerInput.value.trim();
+                    
+                    if (rawAns === '') {
+                        feedbackIcon.innerHTML = '❓';
+                        feedbackIcon.className = 'text-lg ml-1 w-5 text-center inline-block text-gray-400';
+                        return;
+                    }
+
+                    const normalizedUser = normalizeDecimalAnswer(rawAns);
+                    const normalizedCorrect = normalizeDecimalAnswer(q.resultStr);
+
+                    if (normalizedUser !== null && normalizedUser === normalizedCorrect) {
+                        feedbackIcon.innerHTML = '⭕';
+                        feedbackIcon.className = 'text-lg ml-1 w-5 text-center inline-block text-green-500 font-bold drop-shadow-sm';
+                    } else {
+                        feedbackIcon.innerHTML = '❌';
+                        feedbackIcon.className = 'text-lg ml-1 w-5 text-center inline-block text-red-500 font-bold drop-shadow-sm';
+                    }
+                });
+
+                actionDiv.appendChild(checkBtn);
+                actionDiv.appendChild(feedbackIcon);
+                interactiveDiv.appendChild(answerInput);
+                interactiveDiv.appendChild(actionDiv);
+                card.appendChild(interactiveDiv);
+                // --------------------------
+
+                // 直式解答區
+                const answerDiv = document.createElement('div');
+                answerDiv.className = `mt-4 flex justify-center py-2 border-t border-dashed border-gray-200 pt-3 ${answersShown ? '' : 'hidden'}`;
+                answerDiv.innerHTML = generateVerticalMathHTML(q, false);
+                card.appendChild(answerDiv);
+                
+                questionsContainer.appendChild(card);
+            });
+            
+            // 更新「顯示計算過程」按鈕狀態
+            btnShowAnswer.innerHTML = answersShown ? "🙈 隱藏計算過程" : "👀 顯示計算過程";
+            if (answersShown) {
+                btnShowAnswer.className = "bg-amber-500 hover:bg-amber-600 text-white font-bold py-3 px-7 rounded-xl shadow-md transition duration-200 transform hover:-translate-y-0.5 text-base sm:text-lg";
+            } else {
+                btnShowAnswer.className = "bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-3 px-7 rounded-xl shadow-md transition duration-200 transform hover:-translate-y-0.5 text-base sm:text-lg";
+            }
+        }
+
+        // 動態建構供 PDF 匯出的特殊排版 (A4 橫向、左右對稱雙欄)
+        function buildPDFLayout(isAnswerMode) {
+            const container = document.createElement('div');
+            container.style.width = '1123px';
+            container.style.height = '794px';
+            container.style.backgroundColor = 'white';
+            container.style.display = 'flex';
+            container.style.flexDirection = 'row';
+            container.style.padding = '25px 15px'; 
+            container.style.boxSizing = 'border-box';
+
+            // 檢查此份測驗是否包含小數
+            const hasDecimals = currentQuestions.some(q => q.maxDecimals > 0);
+            const prefix = hasDecimals ? '小數' : '';
+
+            let titleText = `${prefix}加減法練習題`;
+            if (currentMode === 'add') titleText = `${prefix}加法練習題`;
+            if (currentMode === 'sub') titleText = `${prefix}減法練習題`;
+            titleText += isAnswerMode ? ' (解答卷)' : ' (題目卷)';
+
+            const buildHalfPage = () => {
+                const half = document.createElement('div');
+                half.style.width = '50%';
+                half.style.height = '100%';
+                half.style.display = 'flex';
+                half.style.flexDirection = 'column';
+                half.style.padding = '0 26px';
+                half.style.boxSizing = 'border-box';
+
+                const title = document.createElement('h2');
+                title.style.textAlign = 'center';
+                title.style.fontSize = '24px';
+                title.style.fontWeight = 'bold';
+                title.style.marginBottom = '22px';
+                title.style.color = '#1f2937';
+                title.style.letterSpacing = '2px';
+                title.innerText = titleText;
+                half.appendChild(title);
+
+                // 8 題網格 (2欄 x 4列)
+                const grid = document.createElement('div');
+                grid.style.display = 'grid';
+                grid.style.gridTemplateColumns = '1fr 1fr'; 
+                grid.style.gridTemplateRows = 'repeat(4, 1fr)'; 
+                grid.style.gap = '18px 14px'; 
+                grid.style.flexGrow = '1'; 
+
+                currentQuestions.forEach((q, index) => {
+                    const card = document.createElement('div');
+                    card.style.border = '2px solid #e5e7eb';
+                    card.style.borderRadius = '10px';
+                    card.style.padding = '10px 12px';
+                    card.style.display = 'flex';
+                    card.style.flexDirection = 'column';
+
+                    const header = document.createElement('div');
+                    const totalLen = q.str1.length + q.str2.length + (isAnswerMode ? q.resultStr.length : 0);
+                    header.style.fontSize = totalLen > 16 ? '13px' : '15px';
+                    header.style.fontWeight = 'bold';
+                    header.style.borderBottom = '1.5px solid #f3f4f6';
+                    header.style.paddingBottom = '6px';
+                    header.style.marginBottom = '10px';
+                    header.style.wordBreak = 'break-all';
+                    
+                    const opColor = q.op === '+' ? '#3b82f6' : '#ef4444';
+                    
+                    let answerStr = '';
+                    if (isAnswerMode) {
+                        answerStr = q.isNegative ? `- ${q.resultStr.slice(1)}` : q.resultStr;
+                    }
+                    
+                    header.innerHTML = `<span style="color: #6366f1; margin-right: 4px;">(${index + 1})</span>${q.str1} <span style="color:${opColor}; margin:0 2px;">${q.op}</span> ${q.str2} = <span style="color: #2563eb; margin-left: 2px;">${answerStr}</span>`;
+                    card.appendChild(header);
+
+                    if (isAnswerMode) {
+                        const answerDiv = document.createElement('div');
+                        answerDiv.style.display = 'flex';
+                        answerDiv.style.justifyContent = 'center';
+                        answerDiv.style.alignItems = 'center';
+                        answerDiv.style.flexGrow = '1';
+                        answerDiv.innerHTML = generateVerticalMathHTML(q, true);
+                        card.appendChild(answerDiv);
+                    }
+
+                    grid.appendChild(card);
+                });
+
+                half.appendChild(grid);
+                return half;
+            };
+
+            const leftHalf = buildHalfPage();
+            const rightHalf = buildHalfPage();
+            rightHalf.style.borderLeft = '2px dashed #9ca3af';
+
+            container.appendChild(leftHalf);
+            container.appendChild(rightHalf);
+
+            return container;
+        }
+
+        function exportToPDF(isAnswerMode) {
+            hideKeypad();
+            const btn = isAnswerMode ? btnExportA : btnExportQ;
+            const originalText = btn.innerHTML;
+            btn.innerHTML = `<span class="animate-pulse">⏳ 產生PDF中...</span>`;
+            btn.disabled = true;
+
+            pdfExportContainer.innerHTML = '';
+            const layout = buildPDFLayout(isAnswerMode);
+            pdfExportContainer.appendChild(layout);
+
+            const opt = {
+                margin:       0, 
+                filename:     isAnswerMode ? '加減法練習題_解答版.pdf' : '加減法練習題_題目版.pdf',
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { scale: 2, useCORS: true, logging: false },
+                jsPDF:        { unit: 'px', format: [1123, 794], orientation: 'landscape' } 
+            };
+
+            setTimeout(() => {
+                html2pdf().set(opt).from(layout).save().then(() => {
+                    pdfExportContainer.innerHTML = '';
+                    btn.innerHTML = originalText;
+                    btn.disabled = false;
+                }).catch(err => {
+                    console.error("PDF Generate Error", err);
+                    btn.innerHTML = originalText;
+                    btn.disabled = false;
+                    showToast("匯出 PDF 時發生錯誤，請重試。");
+                });
+            }, 300);
+        }
+
+        btnGenerate.addEventListener('click', generateQuestions);
+        
+        btnShowAnswer.addEventListener('click', () => {
+            hideKeypad();
+            answersShown = !answersShown;
+            renderQuestionsForWeb();
+        });
+
+        btnExportQ.addEventListener('click', () => exportToPDF(false));
+        btnExportA.addEventListener('click', () => exportToPDF(true));
+
+        // 初始執行一次產生題目
+        window.onload = generateQuestions;
+    </script>
+</body>
+</html>
