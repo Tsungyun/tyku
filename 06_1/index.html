@@ -889,13 +889,14 @@
         // 動態建構供 PDF 匯出的特殊排版 (A4 橫向、最小邊界、左右對稱各 8 題、保證單頁不溢出)
         function buildPDFLayout(isAnswerMode) {
             const container = document.createElement('div');
-            // A4 橫向比例為 297mm x 210mm (1.4143)，設定 1120x788px 縮放至寬 297mm 時高度約 208.96mm，嚴格小於 210mm 避免溢頁
-            container.style.width = '1120px';
-            container.style.height = '788px';
+            // 直接使用 A4 橫向實體單位 (297mm x 209mm，高度略小於 210mm 以嚴格避免產生空白第二頁)
+            container.style.width = '297mm';
+            container.style.height = '209mm';
+            container.style.margin = '0';
             container.style.backgroundColor = '#ffffff';
             container.style.display = 'flex';
             container.style.flexDirection = 'row';
-            container.style.padding = '8px 6px';
+            container.style.padding = '4mm 3mm';
             container.style.boxSizing = 'border-box';
             container.style.overflow = 'hidden';
 
@@ -1013,9 +1014,8 @@
             btn.innerHTML = `<span class="animate-pulse">⏳ 產生PDF中...</span>`;
             btn.disabled = true;
 
-            pdfExportContainer.innerHTML = '';
+            // 直接建立排版節點交由 html2pdf 處理，不再掛載到 left: -9999px 的隱藏容器中
             const layout = buildPDFLayout(isAnswerMode);
-            pdfExportContainer.appendChild(layout);
 
             const opt = {
                 margin:       0,
@@ -1025,10 +1025,6 @@
                     scale: 2,
                     useCORS: true,
                     logging: false,
-                    width: 1120,
-                    height: 788,
-                    windowWidth: 1120,
-                    windowHeight: 788,
                     scrollX: 0,
                     scrollY: 0
                 },
@@ -1037,7 +1033,6 @@
 
             setTimeout(() => {
                 html2pdf().set(opt).from(layout).save().then(() => {
-                    pdfExportContainer.innerHTML = '';
                     btn.innerHTML = originalText;
                     btn.disabled = false;
                 }).catch(err => {
@@ -1046,7 +1041,7 @@
                     btn.disabled = false;
                     showToast("匯出 PDF 時發生錯誤，請重試。");
                 });
-            }, 300);
+            }, 100);
         }
 
         btnGenerate.addEventListener('click', generateQuestions);
