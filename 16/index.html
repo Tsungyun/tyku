@@ -24,7 +24,7 @@
         /* 填答空格樣式 */
         .blank-input {
             display: inline-block;
-            min-width: 38px;
+            min-width: 42px;
             border-bottom: 1px solid #333;
             text-align: center;
             color: #2563eb; /* 學生填答用藍色 */
@@ -273,8 +273,9 @@
 
             <button onclick="typeChar('.')" class="bg-white py-1.5 rounded shadow-sm font-bold text-sm hover:bg-gray-50">.</button>
             <button onclick="typeChar('0')" class="bg-white py-1.5 rounded shadow-sm font-bold text-sm hover:bg-gray-50">0</button>
-            <button onclick="delChar()" class="bg-yellow-100 py-1.5 rounded shadow-sm font-bold text-xs hover:bg-yellow-200 text-yellow-700 col-span-2">刪除</button>
-            <button onclick="checkAnswers()" class="bg-green-100 py-1.5 rounded shadow-sm font-bold text-xs hover:bg-green-200 text-green-700 col-span-1">核對</button>
+            <button onclick="typeChar('∠')" class="bg-indigo-100 py-1.5 rounded shadow-sm font-bold text-sm hover:bg-indigo-200 text-indigo-700">&ang;</button>
+            <button onclick="delChar()" class="bg-yellow-100 py-1.5 rounded shadow-sm font-bold text-xs hover:bg-yellow-200 text-yellow-700">刪除</button>
+            <button onclick="checkAnswers()" class="bg-green-100 py-1.5 rounded shadow-sm font-bold text-xs hover:bg-green-200 text-green-700">核對</button>
         </div>
     </div>
 
@@ -556,7 +557,7 @@
                         </div>
                         
                         <div class="questions-list pl-6 space-y-1 text-[11pt] tracking-wide">
-                            <p>1. &ang;${p.hintVertex} 的對應角是 &ang;${p.M[p.hintVertex]}，&ang;${p.otherVertices[0]} 的對應角是 (&nbsp;<span class="blank-input" data-ans="${p.M[p.otherVertices[0]]}" onclick="openKeypad(this)"></span>&nbsp;)，<br>&nbsp;&nbsp;&nbsp;&nbsp;&ang;${p.otherVertices[1]} 的對應角是 (&nbsp;<span class="blank-input" data-ans="${p.M[p.otherVertices[1]]}" onclick="openKeypad(this)"></span>&nbsp;)。</p>
+                            <p>1. &ang;${p.hintVertex} 的對應角是 &ang;${p.M[p.hintVertex]}，&ang;${p.otherVertices[0]} 的對應角是 (&nbsp;<span class="blank-input" data-ans="∠${p.M[p.otherVertices[0]]}" data-type="angle" onclick="openKeypad(this)"></span>&nbsp;)，<br>&nbsp;&nbsp;&nbsp;&nbsp;&ang;${p.otherVertices[1]} 的對應角是 (&nbsp;<span class="blank-input" data-ans="∠${p.M[p.otherVertices[1]]}" data-type="angle" onclick="openKeypad(this)"></span>&nbsp;)。</p>
                             <p>2. &ang;${p.M[p.givenAngleVertex]} 是 (&nbsp;<span class="blank-input" data-ans="${p.givenAngleVal}" data-type="num" onclick="openKeypad(this)"></span>&nbsp;) 度。</p>
                             <p>3. <span class="overline">${p.corrSide2}</span> 是 (&nbsp;<span class="blank-input" data-ans="${p.givenSide2Val}" data-type="num" onclick="openKeypad(this)"></span>&nbsp;) 公分，<span class="overline">${p.corrSide1}</span> 是 (&nbsp;<span class="blank-input" data-ans="${p.givenSide1Val}" data-type="num" onclick="openKeypad(this)"></span>&nbsp;) 公分。</p>
                             <p>4. 點 ${p.q4Vertices[0]} 的對應點是點 (&nbsp;<span class="blank-input" data-ans="${p.M[p.q4Vertices[0]]}" onclick="openKeypad(this)"></span>&nbsp;)，點 ${p.q4Vertices[1]} 的對應點是點<br>&nbsp;&nbsp;&nbsp;&nbsp;(&nbsp;<span class="blank-input" data-ans="${p.M[p.q4Vertices[1]]}" onclick="openKeypad(this)"></span>&nbsp;)，<span class="overline">${p.q4Edge}</span> 的對應邊是 (&nbsp;<span class="blank-input overline-ans" data-ans="${p.corrQ4Edge}" onclick="openKeypad(this)"></span>&nbsp;)。</p>
@@ -655,8 +656,16 @@
 
         function typeChar(char) {
             if (activeInput) {
+                // 避免重複輸入 ∠ 符號
+                if (char === '∠' && activeInput.innerText.includes('∠')) return;
+
                 if (activeInput.innerText.length < 5) {
-                    activeInput.innerText += char;
+                    // 若為對應角空格，學生直接點選或輸入頂點字母時自動補上 ∠ 符號
+                    if (activeInput.getAttribute('data-type') === 'angle' && /^[A-F]$/.test(char) && !activeInput.innerText.includes('∠')) {
+                        activeInput.innerText = '∠' + char;
+                    } else {
+                        activeInput.innerText += char;
+                    }
                     activeInput.classList.remove('correct', 'incorrect');
                 }
             }
