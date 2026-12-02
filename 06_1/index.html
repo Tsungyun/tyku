@@ -42,10 +42,10 @@
         }
         /* 隱藏區塊，專門用於在背景建構 PDF 排版 */
         #pdf-export-container {
-            position: absolute;
-            top: -9999px;
+            position: fixed;
+            top: 0;
             left: -9999px;
-            opacity: 0;
+            z-index: -1;
             pointer-events: none;
         }
         
@@ -737,25 +737,32 @@
             
             if (isCompact) {
                 // =============== PDF 專用的緊湊版 =================
-                const fontSize = maxLen >= 9 ? '12px' : '14px';
-                const letterSpacing = maxLen >= 9 ? '0.1em' : '0.18em';
+                let fontSize = '14px';
+                let letterSpacing = '0.14em';
+                if (maxLen >= 11) {
+                    fontSize = '11px';
+                    letterSpacing = '0.04em';
+                } else if (maxLen >= 9) {
+                    fontSize = '12px';
+                    letterSpacing = '0.08em';
+                }
 
-                let html = `<div style="font-family: 'Courier New', Courier, monospace; text-align: right; font-size: ${fontSize}; line-height: 1.25; white-space: nowrap; display: flex; flex-direction: column; align-items: flex-end; min-width: 120px;">`;
+                let html = `<div style="font-family: 'Courier New', Courier, monospace; text-align: right; font-size: ${fontSize}; line-height: 1.2; white-space: nowrap; display: inline-flex; flex-direction: column; align-items: flex-end; max-width: 100%; min-width: 96px;">`;
                 
                 // 第一列：數字一
-                html += `<div style="display: flex; justify-content: flex-end; letter-spacing: ${letterSpacing}; width: 100%; padding-left: 18px;">${aligned1}</div>`;
+                html += `<div style="display: flex; justify-content: flex-end; letter-spacing: ${letterSpacing}; width: 100%; padding-left: 16px; box-sizing: border-box;">${aligned1}</div>`;
                 
                 // 第二列：運算符號 + 數字二
-                html += `<div style="display: flex; justify-content: flex-end; position: relative; width: 100%; align-items: center; margin-top: 2px; padding-left: 18px;">`;
+                html += `<div style="display: flex; justify-content: flex-end; position: relative; width: 100%; align-items: center; margin-top: 2px; padding-left: 16px; box-sizing: border-box;">`;
                 html += `<span style="position: absolute; left: 0; color: #6b7280; font-weight: bold;">${opSign}</span>`;
                 html += `<span style="letter-spacing: ${letterSpacing};">${aligned2}</span>`;
                 html += `</div>`;
                 
                 // 分隔線
-                html += `<div style="border-bottom: 2px solid #374151; margin: 5px 0; width: 100%;"></div>`;
+                html += `<div style="border-bottom: 1.5px solid #374151; margin: 4px 0; width: 100%;"></div>`;
                 
                 // 結果列
-                html += `<div style="display: flex; justify-content: flex-end; letter-spacing: ${letterSpacing}; font-weight: bold; color: #2563eb; width: 100%; padding-left: 18px;">`;
+                html += `<div style="display: flex; justify-content: flex-end; letter-spacing: ${letterSpacing}; font-weight: bold; color: #2563eb; width: 100%; padding-left: 16px; box-sizing: border-box;">`;
                 if (q.isNegative) {
                     html += `<span style="color: #ef4444;">-</span>${alignedRes.slice(1)}`;
                 } else {
@@ -765,134 +772,19 @@
                 
                 return html;
             } else {
-                // =============== Web 畫面的標準版 =================
-                const sizeClass = maxLen >= 9 ? 'text-base' : 'text-lg';
-                const spacingStyle = maxLen >= 9 ? 'letter-spacing: 0.12em;' : 'letter-spacing: 0.22em;';
-
-                let html = `<div class="vertical-math ${sizeClass}">`;
-                
-                // 第一列
-                html += `<div class="math-row" style="${spacingStyle}">${aligned1}</div>`;
-                
-                // 第二列
-                html += `<div class="math-row">`;
-                html += `<span class="absolute left-1 text-gray-400 font-bold">${opSign}</span>`;
-                html += `<span style="${spacingStyle}">${aligned2}</span>`;
-                html += `</div>`;
-                
-                // 分隔線
-                html += `<div class="math-line"></div>`;
-                
-                // 結果列
-                html += `<div class="math-row font-bold text-blue-600" style="${spacingStyle}">`;
-                if (q.isNegative) {
-                    html += `<span class="text-red-500">-</span>${alignedRes.slice(1)}`;
-                } else {
-                    html += alignedRes;
-                }
-                html += `</div></div>`;
-                
-                return html;
-            }
-        }
-
-        // 渲染網頁畫面上的題目
-        function renderQuestionsForWeb() {
-            questionsContainer.innerHTML = ''; 
-
-            currentQuestions.forEach((q, index) => {
-                const card = document.createElement('div');
-                card.className = 'bg-white border-2 border-gray-100 p-5 rounded-xl shadow-sm hover:shadow-md transition-shadow flex flex-col h-full relative';
-
-                // 標題與橫式算式
-                const header = document.createElement('div');
-                const totalStrLen = q.str1.length + q.str2.length;
-                const headerFontClass = totalStrLen > 12 ? 'text-base' : 'text-lg';
-                header.className = `${headerFontClass} font-semibold text-gray-700 mb-2 border-b-2 border-gray-50 pb-2 break-all leading-snug`;
-                
-                const opColor = q.op === '+' ? 'text-blue-500' : 'text-red-500';
-                header.innerHTML = `<span class="text-indigo-500 mr-1.5 text-lg">(${index + 1})</span>${q.str1} <span class="${opColor} mx-0.5">${q.op}</span> ${q.str2} = `;
-                card.appendChild(header);
-
-                // --- 互動式作答區 ---
-                const interactiveDiv = document.createElement('div');
-                interactiveDiv.className = 'flex flex-col gap-2 mt-1';
-
-                const answerInput = document.createElement('input');
-                answerInput.type = 'text';
-                answerInput.readOnly = true; 
-                answerInput.className = 'custom-input w-full border-2 border-indigo-100 rounded-lg px-2.5 py-1.5 text-right font-mono text-base font-bold text-indigo-700 bg-indigo-50/30 focus:outline-none focus:border-indigo-400 cursor-pointer placeholder-gray-300';
-                answerInput.placeholder = '點此作答';
-                answerInput.addEventListener('click', (e) => showKeypad(e, answerInput));
-
-                const actionDiv = document.createElement('div');
-                actionDiv.className = 'flex justify-end items-center gap-2';
-
-                const checkBtn = document.createElement('button');
-                checkBtn.className = 'bg-indigo-100 text-indigo-700 px-3 py-1 rounded-md hover:bg-indigo-200 font-bold text-xs whitespace-nowrap transition-colors shadow-sm';
-                checkBtn.innerText = '核對';
-
-                const feedbackIcon = document.createElement('span');
-                feedbackIcon.className = 'text-lg font-bold ml-1 w-5 text-center inline-block';
-                feedbackIcon.innerHTML = ''; 
-
-                checkBtn.addEventListener('click', () => {
-                    hideKeypad();
-                    const rawAns = answerInput.value.trim();
-                    
-                    if (rawAns === '') {
-                        feedbackIcon.innerHTML = '❓';
-                        feedbackIcon.className = 'text-lg ml-1 w-5 text-center inline-block text-gray-400';
-                        return;
-                    }
-
-                    const normalizedUser = normalizeDecimalAnswer(rawAns);
-                    const normalizedCorrect = normalizeDecimalAnswer(q.resultStr);
-
-                    if (normalizedUser !== null && normalizedUser === normalizedCorrect) {
-                        feedbackIcon.innerHTML = '⭕';
-                        feedbackIcon.className = 'text-lg ml-1 w-5 text-center inline-block text-green-500 font-bold drop-shadow-sm';
-                    } else {
-                        feedbackIcon.innerHTML = '❌';
-                        feedbackIcon.className = 'text-lg ml-1 w-5 text-center inline-block text-red-500 font-bold drop-shadow-sm';
-                    }
-                });
-
-                actionDiv.appendChild(checkBtn);
-                actionDiv.appendChild(feedbackIcon);
-                interactiveDiv.appendChild(answerInput);
-                interactiveDiv.appendChild(actionDiv);
-                card.appendChild(interactiveDiv);
-                // --------------------------
-
-                // 直式解答區
-                const answerDiv = document.createElement('div');
-                answerDiv.className = `mt-4 flex justify-center py-2 border-t border-dashed border-gray-200 pt-3 ${answersShown ? '' : 'hidden'}`;
-                answerDiv.innerHTML = generateVerticalMathHTML(q, false);
-                card.appendChild(answerDiv);
-                
-                questionsContainer.appendChild(card);
-            });
-            
-            // 更新「顯示計算過程」按鈕狀態
-            btnShowAnswer.innerHTML = answersShown ? "🙈 隱藏計算過程" : "👀 顯示計算過程";
-            if (answersShown) {
-                btnShowAnswer.className = "bg-amber-500 hover:bg-amber-600 text-white font-bold py-3 px-7 rounded-xl shadow-md transition duration-200 transform hover:-translate-y-0.5 text-base sm:text-lg";
-            } else {
-                btnShowAnswer.className = "bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-3 px-7 rounded-xl shadow-md transition duration-200 transform hover:-translate-y-0.5 text-base sm:text-lg";
-            }
-        }
-
-        // 動態建構供 PDF 匯出的特殊排版 (A4 橫向、左右對稱雙欄)
+// ... existing code ... -->
+        // 動態建構供 PDF 匯出的特殊排版 (A4 橫向、最小邊界、左右對稱各 8 題、保證單頁不溢出)
         function buildPDFLayout(isAnswerMode) {
             const container = document.createElement('div');
-            container.style.width = '1123px';
-            container.style.height = '794px';
-            container.style.backgroundColor = 'white';
+            // A4 橫向比例為 297mm x 210mm (1.4143)，設定 1120x788px 縮放至寬 297mm 時高度約 208.96mm，嚴格小於 210mm 避免溢頁
+            container.style.width = '1120px';
+            container.style.height = '788px';
+            container.style.backgroundColor = '#ffffff';
             container.style.display = 'flex';
             container.style.flexDirection = 'row';
-            container.style.padding = '25px 15px'; 
+            container.style.padding = '8px 6px';
             container.style.boxSizing = 'border-box';
+            container.style.overflow = 'hidden';
 
             // 檢查此份測驗是否包含小數
             const hasDecimals = currentQuestions.some(q => q.maxDecimals > 0);
@@ -903,58 +795,73 @@
             if (currentMode === 'sub') titleText = `${prefix}減法練習題`;
             titleText += isAnswerMode ? ' (解答卷)' : ' (題目卷)';
 
-            const buildHalfPage = () => {
+            const buildHalfPage = (isRightHalf) => {
                 const half = document.createElement('div');
                 half.style.width = '50%';
                 half.style.height = '100%';
                 half.style.display = 'flex';
                 half.style.flexDirection = 'column';
-                half.style.padding = '0 26px';
+                half.style.padding = isRightHalf ? '2px 8px 2px 12px' : '2px 12px 2px 8px';
                 half.style.boxSizing = 'border-box';
+                half.style.overflow = 'hidden';
 
+                // 精簡標題：字體適中、減少上下留白
                 const title = document.createElement('h2');
                 title.style.textAlign = 'center';
-                title.style.fontSize = '24px';
+                title.style.fontSize = '16px';
+                title.style.lineHeight = '1.2';
                 title.style.fontWeight = 'bold';
-                title.style.marginBottom = '22px';
+                title.style.margin = '0 0 8px 0';
                 title.style.color = '#1f2937';
-                title.style.letterSpacing = '2px';
+                title.style.letterSpacing = '1.5px';
+                title.style.flexShrink = '0';
                 title.innerText = titleText;
                 half.appendChild(title);
 
-                // 8 題網格 (2欄 x 4列)
+                // 8 題網格 (2欄 x 4列)，使用 minmax(0, 1fr) 嚴格防止長算式撐破格線
                 const grid = document.createElement('div');
                 grid.style.display = 'grid';
-                grid.style.gridTemplateColumns = '1fr 1fr'; 
-                grid.style.gridTemplateRows = 'repeat(4, 1fr)'; 
-                grid.style.gap = '18px 14px'; 
-                grid.style.flexGrow = '1'; 
+                grid.style.gridTemplateColumns = 'minmax(0, 1fr) minmax(0, 1fr)';
+                grid.style.gridTemplateRows = 'repeat(4, minmax(0, 1fr))';
+                grid.style.gap = '8px 8px';
+                grid.style.flexGrow = '1';
+                grid.style.minHeight = '0';
 
                 currentQuestions.forEach((q, index) => {
                     const card = document.createElement('div');
-                    card.style.border = '2px solid #e5e7eb';
-                    card.style.borderRadius = '10px';
-                    card.style.padding = '10px 12px';
+                    card.style.border = '1.5px solid #d1d5db';
+                    card.style.borderRadius = '6px';
+                    card.style.padding = '6px 8px';
                     card.style.display = 'flex';
                     card.style.flexDirection = 'column';
+                    card.style.boxSizing = 'border-box';
+                    card.style.overflow = 'hidden';
 
                     const header = document.createElement('div');
                     const totalLen = q.str1.length + q.str2.length + (isAnswerMode ? q.resultStr.length : 0);
-                    header.style.fontSize = totalLen > 16 ? '13px' : '15px';
+                    let headerFontSize = '13.5px';
+                    if (totalLen > 20) {
+                        headerFontSize = '11px';
+                    } else if (totalLen > 14) {
+                        headerFontSize = '12px';
+                    }
+                    header.style.fontSize = headerFontSize;
+                    header.style.lineHeight = '1.25';
                     header.style.fontWeight = 'bold';
-                    header.style.borderBottom = '1.5px solid #f3f4f6';
-                    header.style.paddingBottom = '6px';
-                    header.style.marginBottom = '10px';
+                    header.style.borderBottom = '1px solid #e5e7eb';
+                    header.style.paddingBottom = '4px';
+                    header.style.marginBottom = '4px';
                     header.style.wordBreak = 'break-all';
+                    header.style.flexShrink = '0';
                     
-                    const opColor = q.op === '+' ? '#3b82f6' : '#ef4444';
+                    const opColor = q.op === '+' ? '#2563eb' : '#dc2626';
                     
                     let answerStr = '';
                     if (isAnswerMode) {
                         answerStr = q.isNegative ? `- ${q.resultStr.slice(1)}` : q.resultStr;
                     }
                     
-                    header.innerHTML = `<span style="color: #6366f1; margin-right: 4px;">(${index + 1})</span>${q.str1} <span style="color:${opColor}; margin:0 2px;">${q.op}</span> ${q.str2} = <span style="color: #2563eb; margin-left: 2px;">${answerStr}</span>`;
+                    header.innerHTML = `<span style="color: #4f46e5; margin-right: 3px;">(${index + 1})</span>${q.str1} <span style="color:${opColor}; margin:0 2px;">${q.op}</span> ${q.str2} = <span style="color: #2563eb; margin-left: 2px;">${answerStr}</span>`;
                     card.appendChild(header);
 
                     if (isAnswerMode) {
@@ -963,6 +870,8 @@
                         answerDiv.style.justifyContent = 'center';
                         answerDiv.style.alignItems = 'center';
                         answerDiv.style.flexGrow = '1';
+                        answerDiv.style.minHeight = '0';
+                        answerDiv.style.overflow = 'hidden';
                         answerDiv.innerHTML = generateVerticalMathHTML(q, true);
                         card.appendChild(answerDiv);
                     }
@@ -974,9 +883,9 @@
                 return half;
             };
 
-            const leftHalf = buildHalfPage();
-            const rightHalf = buildHalfPage();
-            rightHalf.style.borderLeft = '2px dashed #9ca3af';
+            const leftHalf = buildHalfPage(false);
+            const rightHalf = buildHalfPage(true);
+            rightHalf.style.borderLeft = '1.5px dashed #9ca3af';
 
             container.appendChild(leftHalf);
             container.appendChild(rightHalf);
@@ -996,11 +905,21 @@
             pdfExportContainer.appendChild(layout);
 
             const opt = {
-                margin:       0, 
+                margin:       0,
                 filename:     isAnswerMode ? '加減法練習題_解答版.pdf' : '加減法練習題_題目版.pdf',
                 image:        { type: 'jpeg', quality: 0.98 },
-                html2canvas:  { scale: 2, useCORS: true, logging: false },
-                jsPDF:        { unit: 'px', format: [1123, 794], orientation: 'landscape' } 
+                html2canvas:  {
+                    scale: 2,
+                    useCORS: true,
+                    logging: false,
+                    width: 1120,
+                    height: 788,
+                    windowWidth: 1120,
+                    windowHeight: 788,
+                    scrollX: 0,
+                    scrollY: 0
+                },
+                jsPDF:        { unit: 'mm', format: 'a4', orientation: 'landscape' }
             };
 
             setTimeout(() => {
