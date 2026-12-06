@@ -2057,6 +2057,7 @@
           if (idx < p.answers.length) {
             filledText += `（<span class="ans-filled-idiom">${escapeHtml(p.answers[idx])}</span>）`;
           }
+        });
         const distNote = (p.distractors && p.distractors.length > 0)
           ? `｜干擾詞：${escapeHtml(p.distractors.join('、'))}`
           : '';
