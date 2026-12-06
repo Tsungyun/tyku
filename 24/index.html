@@ -358,7 +358,7 @@
         </div>
         <div>
           <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">國語「成語短文選詞填空」練習器</h1>
-          <p class="text-xs text-slate-500 hidden sm:block">五選四（含 1 干擾成語）短文填空 → 點擊成語填入作答 → 省墨 PDF 考卷</p>
+          <p class="text-xs text-slate-500 hidden sm:block">七選五（含 2 干擾成語）短文填空 → 點擊成語填入作答 → 省墨 PDF 考卷</p>
         </div>
       </div>
 
@@ -400,7 +400,7 @@
           </span>
           <h2 class="text-xl sm:text-2xl font-bold text-slate-900 mb-2">選出適當的成語填入短文括號中</h2>
           <p class="text-sm text-slate-500">
-            完全比照習作「5 個選項填 4 格（1 個為干擾項）」題型，支援亂數自動出題、截圖仿寫與自訂成語！
+            預設「7 個選項填 5 格（含 2 個干擾成語）」題型，支援亂數自動出題、截圖仿寫與自訂成語！
           </p>
         </div>
 
@@ -440,7 +440,7 @@
                   <span>🎯</span> 台灣國小～高中「成語短文選詞填空」自動命題庫
                 </h3>
                 <p class="text-xs text-slate-500 mt-0.5">
-                  每篇短文皆由系統亂數抽詞並自動安插 1 個干擾成語，訓練學生依上下文精準辨義！
+                  每篇短文皆由系統亂數抽詞並自動安插 2 個干擾成語，訓練學生依上下文精準辨義！
                 </p>
               </div>
               <span id="bankCountHint" class="inline-flex items-center self-start sm:self-center px-2.5 py-1 rounded-full bg-emerald-100/80 text-emerald-800 text-xs font-semibold shrink-0">
@@ -469,10 +469,10 @@
                   id="randomPassageCountSelect"
                   class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 >
-                  <option value="2">2 篇短文（8 格）</option>
-                  <option value="3">3 篇短文（12 格）</option>
-                  <option value="4" selected>4 篇短文（16 格，單頁 A4 剛剛好）</option>
-                  <option value="5">5 篇短文（20 格）</option>
+                  <option value="2">2 篇短文（10 格）</option>
+                  <option value="3">3 篇短文（15 格）</option>
+                  <option value="4" selected>4 篇短文（20 格，預設）</option>
+                  <option value="5">5 篇短文（25 格）</option>
                 </select>
               </div>
 
@@ -482,8 +482,9 @@
                   id="randomBlanksSelect"
                   class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 >
-                  <option value="4" selected>5 選 4（4 格＋1 干擾詞，同附件）</option>
-                  <option value="3">4 選 3（3 格＋1 干擾詞，較簡易）</option>
+                  <option value="5-2" selected>7 選 5（5 格＋2 干擾詞，預設）</option>
+                  <option value="4-1">5 選 4（4 格＋1 干擾詞，原習作）</option>
+                  <option value="3-1">4 選 3（3 格＋1 干擾詞，較簡易）</option>
                 </select>
               </div>
             </div>
@@ -710,7 +711,7 @@
               <span id="questionCountBadge" class="px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200 text-xs font-semibold"></span>
             </div>
             <p class="text-xs sm:text-sm text-slate-500">
-              👆 先點選短文中的<strong>空白括號</strong>，再點擊上方詞庫中的<strong>成語</strong>即可填入（點已填好的括號可清除重選；每題組各有 1 個多餘干擾詞）。
+              👆 先點選短文中的<strong>空白括號</strong>，再點擊上方詞庫中的<strong>成語</strong>即可填入（點已填好的括號可清除重選；每題組皆含多餘干擾成語）。
             </p>
           </div>
 
@@ -1154,10 +1155,10 @@
     }
 
     /**
-     * Draw non-repeating groups of idioms (blanksPerPassage + 1 distractor per passage)
+     * Draw non-repeating groups of idioms (blanksPerPassage + distractorsPerPassage per passage)
      */
-    function pickRandomIdiomGroups(gradeKey, passageCount, blanksPerPassage) {
-      const perGroup = blanksPerPassage + 1;
+    function pickRandomIdiomGroups(gradeKey, passageCount, blanksPerPassage, distractorsPerPassage = 2) {
+      const perGroup = blanksPerPassage + distractorsPerPassage;
       const totalNeeded = passageCount * perGroup;
       const fullPool = getIdiomPool(gradeKey);
 
@@ -1375,7 +1376,7 @@
     }
 
     /**
-     * Generate Idiom Cloze Passages (5-choose-4 or 4-choose-3 with 1 distractor)
+     * Generate Idiom Cloze Passages (default 7-choose-5 with 2 distractors)
      */
     async function generateQuestions(triggerMode = 'random') {
       if (state.isGenerating) return;
@@ -1394,47 +1395,52 @@
       loadingSection.classList.remove('hidden');
 
       let taskDetail = '';
-      let targetBlanks = 4;
+      let targetBlanks = 5;
+      let targetDistractors = 2;
 
       if (triggerMode === 'random') {
         const gradeKey = randomGradeSelect.value || 'elementary_high';
         const gradeLabel = GRADE_LABELS[gradeKey] || '國小高年級';
         const passageCount = Number(randomPassageCountSelect.value) || 4;
-        targetBlanks = Number(randomBlanksSelect.value) || 4;
+        const [parsedBlanks, parsedDists] = String(randomBlanksSelect.value || '5-2').split('-').map(Number);
+        targetBlanks = parsedBlanks || 5;
+        targetDistractors = parsedDists || 2;
         const isUnlimited = unlimitedAiCheckbox.checked;
         loadingPreviewWrap.classList.add('hidden');
 
         if (isUnlimited) {
           loadingStatusText.textContent = `✨ AI 正在自由挑選成語並編寫 ${passageCount} 篇短文填空...`;
-          taskDetail = `適用階段：${gradeLabel}。請編寫恰好 ${passageCount} 篇主題各不相同的台灣生活化短文。每篇短文必須有恰好 ${targetBlanks} 個空格，並搭配 1 個不適合填入任何空格的干擾成語（每篇詞庫共 ${targetBlanks + 1} 個互不重複的標準成語）。`;
+          taskDetail = `適用階段：${gradeLabel}。請編寫恰好 ${passageCount} 篇主題各不相同的台灣生活化短文。每篇短文必須有恰好 ${targetBlanks} 個空格，並搭配恰好 ${targetDistractors} 個不適合填入任何空格的干擾成語（每篇詞庫共 ${targetBlanks + targetDistractors} 個互不重複的標準成語）。`;
         } else {
-          const groups = pickRandomIdiomGroups(gradeKey, passageCount, targetBlanks);
-          loadingStatusText.textContent = `🎲 已亂數抽出 ${passageCount} 組精選成語，正在編寫連貫短文...`;
-          const groupLines = groups.map((g, i) => `第 ${i + 1} 篇候選成語（請任選 ${targetBlanks} 個作為答案、剩餘 1 個作為干擾詞）：${g.join('、')}`).join('\n');
-          taskDetail = `適用階段：${gradeLabel}。系統已抽出以下 ${passageCount} 組候選成語，請【嚴格使用各組提供的 ${targetBlanks + 1} 個成語】分別編寫 1 篇自然連貫的台灣生活化短文（每篇恰好 ${targetBlanks} 格答案＋1 個干擾詞）：\n${groupLines}`;
+          const groups = pickRandomIdiomGroups(gradeKey, passageCount, targetBlanks, targetDistractors);
+          loadingStatusText.textContent = `🎲 已亂數抽出 ${passageCount} 組精選成語（每組 ${targetBlanks + targetDistractors} 選 ${targetBlanks}），正在編寫連貫短文...`;
+          const groupLines = groups.map((g, i) => `第 ${i + 1} 篇候選成語（請任選 ${targetBlanks} 個作為答案、剩餘 ${targetDistractors} 個作為干擾詞）：${g.join('、')}`).join('\n');
+          taskDetail = `適用階段：${gradeLabel}。系統已抽出以下 ${passageCount} 組候選成語，請【嚴格使用各組提供的 ${targetBlanks + targetDistractors} 個成語】分別編寫 1 篇自然連貫的台灣生活化短文（每篇恰好 ${targetBlanks} 格答案＋${targetDistractors} 個干擾詞）：\n${groupLines}`;
         }
       } else if (triggerMode === 'image') {
         const strategy = imageStrategySelect.value;
         const passageCount = Number(imageCountSelect.value) || 4;
-        targetBlanks = 4;
+        targetBlanks = 5;
+        targetDistractors = 2;
         loadingPreviewWrap.classList.remove('hidden');
         loadingPreviewImg.src = state.imageDataUrl;
-        loadingStatusText.textContent = '正在辨識截圖中的成語與題型，編寫全新短文填空...';
+        loadingStatusText.textContent = '正在辨識截圖中的成語與題型，編寫全新七選五短文填空...';
 
         taskDetail = strategy === 'same_idioms'
-          ? `請辨識截圖中出現的成語詞庫與年級程度，優先沿用原圖中的成語（若篇數不足可補充同程度新成語），但【所有短文情境都必須全新編寫，絕不可照抄原圖句子】。共生成恰好 ${passageCount} 篇短文，每篇 4 格填空＋1 個干擾成語（共 5 選 4）。`
-          : `請辨識截圖的題型（5 選 4 成語短文填空）與年級程度，改用【全新、同程度且不與原圖重複的成語】編寫恰好 ${passageCount} 篇連貫的生活化短文，每篇 4 格填空＋1 個干擾成語（共 5 選 4）。`;
+          ? `請辨識截圖中出現的成語詞庫與年級程度，優先沿用原圖中的成語（並補充同程度新成語以湊足每篇 7 個成語），但【所有短文情境都必須全新編寫，絕不可照抄原圖句子】。共生成恰好 ${passageCount} 篇短文，每篇恰好 5 格填空＋2 個干擾成語（共 7 選 5）。`
+          : `請辨識截圖的題型與年級程度，改用【全新、同程度且不與原圖重複的成語】編寫恰好 ${passageCount} 篇連貫的生活化短文，每篇恰好 5 格填空＋2 個干擾成語（共 7 選 5）。`;
       } else {
         const rawInput = manualTopicInput.value.trim();
         const grade = textGradeSelect.value;
         const passageCount = Number(textCountSelect.value) || 4;
-        targetBlanks = 4;
+        targetBlanks = 5;
+        targetDistractors = 2;
         loadingPreviewWrap.classList.add('hidden');
-        loadingStatusText.textContent = '正在依照指定成語／主題編寫連貫短文填空...';
+        loadingStatusText.textContent = '正在依照指定成語／主題編寫七選五連貫短文填空...';
 
         taskDetail = rawInput
-          ? `適用階段：${grade}。請依據老師指定的成語或主題：「${rawInput}」，編寫恰好 ${passageCount} 篇成語短文選詞填空，每篇恰好 4 格填空＋1 個干擾成語（共 5 選 4，若指定成語不足請自動補充適合的成語）。`
-          : `適用階段：${grade}。請挑選適合此階段的常用成語，編寫恰好 ${passageCount} 篇生活化短文選詞填空，每篇恰好 4 格填空＋1 個干擾成語（共 5 選 4）。`;
+          ? `適用階段：${grade}。請依據老師指定的成語或主題：「${rawInput}」，編寫恰好 ${passageCount} 篇成語短文選詞填空，每篇恰好 5 格填空＋2 個干擾成語（共 7 選 5，若指定成語不足請自動補充適合的成語）。`
+          : `適用階段：${grade}。請挑選適合此階段的常用成語，編寫恰好 ${passageCount} 篇生活化短文選詞填空，每篇恰好 5 格填空＋2 個干擾成語（共 7 選 5）。`;
       }
 
       let elapsedSec = 0;
@@ -1448,29 +1454,30 @@
         }
       }, 1000);
 
-      const systemPrompt = `你是專業且嚴謹的台灣國小／國中／高中國語文命題老師，擅長設計「成語短文選詞填空（五選四，含 1 個干擾詞）」的國語習作與考卷題目。
+      const totalBankSize = targetBlanks + targetDistractors;
+      const systemPrompt = `你是專業且嚴謹的台灣國小／國中／高中國語文命題老師，擅長設計「成語短文選詞填空（${totalBankSize} 選 ${targetBlanks}，含 ${targetDistractors} 個干擾詞）」的國語習作與考卷題目。
 
 【嚴格命題與結構規範】
 1. 全程使用繁體中文與台灣生活用語（如：社區繪畫班、音樂廳、個人畫展、上臺分享、琴藝競賽、校外教學等），不使用簡體字或 Markdown 粗體符號（不要寫 **成語**）。
 2. 【短文結構與唯一答案鐵律】：
-   - 每篇短文長度約 65～100 字，文意連貫自然，就像課本習作的小段落。
-   - 每篇必須有恰好 ${targetBlanks} 個空格（answers 陣列長度為 ${targetBlanks}）以及 1 個干擾成語（distractor，**絕不可**填進任何一格也通順，必須與各格語境有明顯區隔）。
-   - **鐵律**：passageParts 陣列的長度必須**嚴格等於 answers.length + 1**！例如有 4 個空格時，passageParts 必須剛好有 5 個字串，依序夾住第 1～4 格（拼接方式為：passageParts[0] + （answers[0]） + passageParts[1] + （answers[1]） + ... + passageParts[4]）。
+   - 每篇短文長度約 85～125 字，文意連貫自然，就像課本習作的小段落。
+   - 每篇必須有恰好 ${targetBlanks} 個空格（answers 陣列長度為 ${targetBlanks}）以及恰好 ${targetDistractors} 個干擾成語（distractors 陣列長度為 ${targetDistractors}，每一個干擾詞都**絕不可**填進任何一格也通順，必須與各格語境有明顯區隔，且不可與 answers 重複）。
+   - **鐵律**：passageParts 陣列的長度必須**嚴格等於 answers.length + 1**！例如有 ${targetBlanks} 個空格時，passageParts 必須剛好有 ${targetBlanks + 1} 個字串，依序夾住第 1～${targetBlanks} 格（拼接方式為：passageParts[0] + （answers[0]） + passageParts[1] + （answers[1]） + ... + passageParts[${targetBlanks}]）。
    - **禁止在 passageParts 文字裡自己寫括號「（）」、「( )」或底線「____」**，系統會自動在每兩個 passageParts 之間插入填空括號！
-   - 每個空格前後的語境線索必須明確，確保 4 個答案之間無法互換，且干擾詞無法替代任何一格。
+   - 每個空格前後的語境線索必須明確，確保 ${targetBlanks} 個答案之間無法互換，且 ${targetDistractors} 個干擾詞皆無法替代任何一格。
 3. 【成語解析】：
-   - idiomNotes 請列出該篇全部 ${targetBlanks + 1} 個成語（含干擾詞）的簡明釋義（每詞限 15～25 字），並標註該詞是否為干擾詞，方便學生訂正學習。
-   - explanation 用 2～3 句簡要說明本篇各格的語境線索與為何不選干擾詞。
+   - idiomNotes 請列出該篇全部 ${totalBankSize} 個成語（含 ${targetDistractors} 個干擾詞）的簡明釋義（每詞限 15～25 字），方便學生訂正學習。
+   - explanation 用 2～3 句簡要說明本篇各格的語境線索與為何不選那 ${targetDistractors} 個干擾詞。
 4. ${taskDetail}`;
 
       const userPrompt =
         triggerMode === 'image'
-          ? '請解析這張國語成語短文填空截圖的題型與程度，嚴格按照 passageParts（長度為空格數+1）與 answers + distractor 的結構，生成全新類似練習題。'
-          : '請嚴格按照 passageParts（長度為空格數+1）與 answers + distractor 的結構，生成連貫且答案唯一的成語短文選詞填空題。';
+          ? `請解析這張國語成語短文填空截圖的題型與程度，嚴格按照 passageParts（長度為空格數+1）與 answers（${targetBlanks}個）+ distractors（${targetDistractors}個）的結構，生成全新類似練習題。`
+          : `請嚴格按照 passageParts（長度為空格數+1）與 answers（${targetBlanks}個）+ distractors（${targetDistractors}個）的結構，生成連貫且答案唯一的成語短文選詞填空題。`;
 
       const buildPayload = (modelName) => {
         const genConfig = {
-          maxOutputTokens: 14336,
+          maxOutputTokens: 16384,
           responseMimeType: 'application/json',
           responseSchema: {
             type: 'OBJECT',
@@ -1500,11 +1507,12 @@
                     answers: {
                       type: 'ARRAY',
                       items: { type: 'STRING' },
-                      description: '依短文出現順序排列的正確成語答案陣列（共 4 個或 3 個，互不重複）',
+                      description: `依短文出現順序排列的正確成語答案陣列（恰好 ${targetBlanks} 個，互不重複）`,
                     },
-                    distractor: {
-                      type: 'STRING',
-                      description: '本篇詞庫中多出來的 1 個干擾成語（不可與 answers 重複，且不適合填入任何一格）',
+                    distractors: {
+                      type: 'ARRAY',
+                      items: { type: 'STRING' },
+                      description: `本篇詞庫中多出來的 ${targetDistractors} 個干擾成語陣列（不可與 answers 重複，且都不適合填入任何一格）`,
                     },
                     passageParts: {
                       type: 'ARRAY',
@@ -1528,8 +1536,8 @@
                       description: '本篇所有成語（含干擾詞）的簡明釋義列表',
                     },
                   },
-                  propertyOrdering: ['id', 'theme', 'answers', 'distractor', 'passageParts', 'explanation', 'idiomNotes'],
-                  required: ['id', 'theme', 'answers', 'distractor', 'passageParts', 'explanation', 'idiomNotes'],
+                  propertyOrdering: ['id', 'theme', 'answers', 'distractors', 'passageParts', 'explanation', 'idiomNotes'],
+                  required: ['id', 'theme', 'answers', 'distractors', 'passageParts', 'explanation', 'idiomNotes'],
                 },
               },
             },
@@ -1610,9 +1618,14 @@
         // Normalize each passage: clean stray brackets, ensure passageParts length === answers.length + 1, build shuffled wordBank
         parsed.passages.forEach((p) => {
           const cleanAnswers = (Array.isArray(p.answers) ? p.answers : []).map((a) => String(a || '').trim()).filter(Boolean);
-          const cleanDistractor = String(p.distractor || '').trim();
+          const rawDists = Array.isArray(p.distractors)
+            ? p.distractors
+            : (p.distractor ? [p.distractor] : []);
+          const cleanDistractors = [...new Set(
+            rawDists.map((d) => String(d || '').trim()).filter((d) => d && !cleanAnswers.includes(d))
+          )];
           p.answers = cleanAnswers;
-          p.distractor = cleanDistractor;
+          p.distractors = cleanDistractors;
 
           let parts = (Array.isArray(p.passageParts) ? p.passageParts : []).map((s) =>
             String(s || '').replace(/（[\s　]*）|\([\s　]*\)|_{2,}/g, '')
@@ -1627,7 +1640,7 @@
           }
           p.passageParts = parts;
 
-          const bankSet = [...new Set([...cleanAnswers, ...(cleanDistractor ? [cleanDistractor] : [])])];
+          const bankSet = [...new Set([...cleanAnswers, ...cleanDistractors])];
           p.wordBank = shuffleArray(bankSet);
         });
 
@@ -1958,7 +1971,7 @@
       const answerOrderStr = p.answers.map((a, i) => `(${i + 1}) ${a}`).join('、');
       const notesHtml = (p.idiomNotes || [])
         .map((n) => {
-          const isDist = n.idiom === p.distractor;
+          const isDist = (p.distractors || []).includes(n.idiom);
           const tag = isDist ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 text-[11px] font-semibold">干擾詞</span>' : '';
           return `<div><strong class="text-slate-900">${escapeHtml(n.idiom)}</strong>${tag}：${escapeHtml(n.meaning)}</div>`;
         })
@@ -2044,9 +2057,9 @@
           if (idx < p.answers.length) {
             filledText += `（<span class="ans-filled-idiom">${escapeHtml(p.answers[idx])}</span>）`;
           }
-        });
-
-        const distNote = p.distractor ? `｜干擾詞：${escapeHtml(p.distractor)}` : '';
+        const distNote = (p.distractors && p.distractors.length > 0)
+          ? `｜干擾詞：${escapeHtml(p.distractors.join('、'))}`
+          : '';
         const aDiv = document.createElement('div');
         aDiv.className = 'print-passage-item pb-3 border-b border-slate-100 last:border-b-0 space-y-1';
         aDiv.innerHTML = `
