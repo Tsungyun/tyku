@@ -119,12 +119,12 @@
       max-width: 100%;
       box-sizing: border-box;
       font-size: 14pt !important;
-      line-height: 20pt !important;
+      line-height: 19pt !important;
     }
 
     .ws-passage-body {
-      font-size: 15pt !important;
-      line-height: 24pt !important;
+      font-size: 14pt !important;
+      line-height: 22pt !important;
     }
 
     /* Answer key filled-in idiom styling */
@@ -135,11 +135,11 @@
       padding: 0 3px;
     }
 
-    /* ==================== Print / Export PDF Styles (Ink-Saving, Pure White, Safe Margins) ==================== */
+    /* ==================== Print / Export PDF Styles (Ink-Saving, Pure White, 4 Passages on 1 A4) ==================== */
     @media print {
       @page {
         size: A4 portrait;
-        margin: 14mm 16mm;
+        margin: 9mm 13mm;
       }
 
       *,
@@ -156,7 +156,7 @@
         padding: 0 !important;
         background: #ffffff !important;
         color: #000000 !important;
-        font-size: 14.5pt !important;
+        font-size: 14pt !important;
         line-height: 22pt !important;
         -webkit-print-color-adjust: economy;
         print-color-adjust: economy;
@@ -183,12 +183,12 @@
         padding: 0 !important;
       }
 
-      /* Guaranteed inner safe padding so borders and text never get clipped on any side */
+      /* Guaranteed inner safe padding (total 11mm top/bottom, 17mm left/right) */
       #printWorksheetView {
         display: block !important;
         position: static !important;
         width: 100% !important;
-        padding: 3mm 5mm !important;
+        padding: 2mm 4mm !important;
         margin: 0 !important;
         box-shadow: none !important;
         border: none !important;
@@ -206,10 +206,10 @@
         color: #000000 !important;
       }
 
-      /* Compact header guaranteed to stay strictly within printable width */
+      /* Compact header to maximize vertical room for 4 passages on Page 1 */
       #wsHeader {
-        padding-bottom: 6px !important;
-        margin-bottom: 12px !important;
+        padding-bottom: 4px !important;
+        margin-bottom: 8px !important;
         border-bottom: 1px solid #000000 !important;
       }
 
@@ -228,13 +228,14 @@
       }
 
       #wsConceptTitle {
-        font-size: 13.5pt !important;
-        line-height: 18pt !important;
+        font-size: 13pt !important;
+        line-height: 17pt !important;
       }
 
       #wsInstruction {
-        font-size: 11pt !important;
-        line-height: 16pt !important;
+        font-size: 10.5pt !important;
+        line-height: 14pt !important;
+        margin-top: 2px !important;
         white-space: normal !important;
       }
 
@@ -245,12 +246,12 @@
 
       #wsMetaFields,
       #wsMetaFields * {
-        font-size: 12pt !important;
-        line-height: 26pt !important;
+        font-size: 11.5pt !important;
+        line-height: 22pt !important;
       }
 
       #wsNameSignStack {
-        gap: 4px !important;
+        gap: 2px !important;
       }
 
       .ws-sign-line {
@@ -271,41 +272,46 @@
         width: 38mm !important;
       }
 
-      /* Passages Layout on Page 1 */
+      /* Tight passage spacing so all 4 passages stay strictly on Page 1 A4 */
       #wsPassagesList {
         display: flex !important;
         flex-direction: column !important;
-        gap: 14px !important;
+        gap: 6px !important;
       }
 
       .print-passage-item {
         break-inside: avoid;
         page-break-inside: avoid;
         border: none !important;
-        padding: 0 0 4px 0 !important;
+        padding: 0 !important;
+        margin: 0 !important;
       }
 
-      /* Compact word bank box sized strictly to its content so the right border never stretches or clips */
+      .ws-word-bank-wrap {
+        margin-bottom: 3px !important;
+      }
+
+      /* Compact word bank box sized strictly to its content */
       .ws-word-bank {
         display: inline-block !important;
         width: auto !important;
         max-width: 100% !important;
         border: 1px solid #000000 !important;
         border-radius: 4px !important;
-        padding: 3px 10px !important;
-        margin-bottom: 6px !important;
+        padding: 2px 8px !important;
+        margin-bottom: 0 !important;
         font-size: 14pt !important;
-        line-height: 20pt !important;
+        line-height: 18pt !important;
       }
 
       .ws-passage-body,
       .ws-passage-body * {
-        font-size: 15pt !important;
-        line-height: 24pt !important;
+        font-size: 14pt !important;
+        line-height: 22pt !important;
       }
 
       .ws-blank-space {
-        min-width: 44mm !important;
+        min-width: 36mm !important;
       }
 
       /* Force Answer Key onto Page 2 (A4) */
@@ -813,7 +819,7 @@
       <!-- Top Control Bar -->
       <div class="no-print sticky top-2 z-10 bg-slate-900/95 text-white rounded-2xl px-4 py-3 shadow-xl flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2 text-xs sm:text-sm font-semibold">
-          <span>📄 省墨考卷預覽（雙重加寬安全邊界 / 15.5pt 文章 / 25pt 行距 / 純白無底色）</span>
+          <span>📄 省墨考卷預覽（4 篇單頁 A4 / 14pt 字型 / 22pt 行距 / 純白無底色）</span>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <label class="inline-flex items-center gap-1.5 text-xs bg-slate-800 px-2.5 py-1.5 rounded-xl cursor-pointer select-none">
@@ -1461,7 +1467,7 @@
 【嚴格命題與結構規範】
 1. 全程使用繁體中文與台灣生活用語（如：社區繪畫班、音樂廳、個人畫展、上臺分享、琴藝競賽、校外教學等），不使用簡體字或 Markdown 粗體符號（不要寫 **成語**）。
 2. 【短文結構與唯一答案鐵律】：
-   - 每篇短文長度約 85～125 字，文意連貫自然，就像課本習作的小段落。
+   - 每篇短文長度精簡控制在 70～100 字左右，文意連貫自然，就像課本習作的小段落，確保 4 篇短文能工整印在同一頁 A4 上。
    - 每篇必須有恰好 ${targetBlanks} 個空格（answers 陣列長度為 ${targetBlanks}）以及恰好 ${targetDistractors} 個干擾成語（distractors 陣列長度為 ${targetDistractors}，每一個干擾詞都**絕不可**填進任何一格也通順，必須與各格語境有明顯區隔，且不可與 answers 重複）。
    - **鐵律**：passageParts 陣列的長度必須**嚴格等於 answers.length + 1**！例如有 ${targetBlanks} 個空格時，passageParts 必須剛好有 ${targetBlanks + 1} 個字串，依序夾住第 1～${targetBlanks} 格（拼接方式為：passageParts[0] + （answers[0]） + passageParts[1] + （answers[1]） + ... + passageParts[${targetBlanks}]）。
    - **禁止在 passageParts 文字裡自己寫括號「（）」、「( )」或底線「____」**，系統會自動在每兩個 passageParts 之間插入填空括號！
@@ -2065,7 +2071,7 @@
         const pDiv = document.createElement('div');
         pDiv.className = 'print-passage-item pb-4 border-b border-slate-200 last:border-b-0';
         pDiv.innerHTML = `
-          <div class="mb-2.5">
+          <div class="ws-word-bank-wrap mb-2.5">
             <div class="ws-word-bank border border-slate-700 rounded-lg px-3 py-1.5 font-semibold text-slate-900 tracking-wide text-left">
               <span class="font-bold mr-1.5">${pIdx + 1}.</span>${bankLine}
             </div>
