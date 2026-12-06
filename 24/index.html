@@ -1935,6 +1935,132 @@
           let nextEmpty = -1;
           for (let offset = 1; offset <= p.answers.length; offset++) {
             const candidate = (targetIdx + offset) % p.answers.length;
+            if (!state.userAnswers[`${pIdx}-${candidate}`]) {
+              nextEmpty = candidate;
+              break;
+            }
+          }
+          state.activeBlanks[pIdx] = nextEmpty !== -1 ? nextEmpty : (targetIdx + 1) % p.answers.length;
+
+          refreshPassageVisuals(pIdx);
+        });
+      });
+
+      // Clear single passage button
+      document.querySelectorAll('.clear-single-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const pIdx = Number(btn.dataset.clearP);
+          const p = state.practiceData?.passages?.[pIdx];
+          if (!p) return;
+          for (let bIdx = 0; bIdx < p.answers.length; bIdx++) {
+            delete state.userAnswers[`${pIdx}-${bIdx}`];
+          }
+          state.activeBlanks[pIdx] = 0;
+          refreshPassageVisuals(pIdx);
+        });
+      });
+
+      // Check single passage button
+      document.querySelectorAll('.check-single-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const pIdx = Number(btn.dataset.checkP);
+          checkSinglePassage(pIdx);
+        });
+      });
+    }
+
+    function updateAnsweredCount() {
+      const count = Object.keys(state.userAnswers).length;
+      answeredCountText.textContent = count;
+    }
+
+    function checkSinglePassage(pIdx) {
+      const p = state.practiceData?.passages?.[pIdx];
+      if (!p) return { correct: 0, total: 0 };
+
+      let correctCount = 0;
+      const total = p.answers.length;
+
+      for (let bIdx = 0; bIdx < total; bIdx++) {
+        const userVal = state.userAnswers[`${pIdx}-${bIdx}`];
+        const expected = p.answers[bIdx];
+        const isCorrect = userVal === expected;
+        if (isCorrect) correctCount++;
+
+        const blankEl = document.getElementById(`blank-${pIdx}-${bIdx}`);
+        if (blankEl) {
+          blankEl.classList.remove('blank-slot-active', 'blank-slot-correct', 'blank-slot-wrong');
+          blankEl.classList.add(isCorrect ? 'blank-slot-correct' : 'blank-slot-wrong');
+        }
+      }
+
+      const fb = document.getElementById(`feedback-box-${pIdx}`);
+      if (fb) {
+        const allCorrect = correctCount === total;
+        fb.classList.remove(
+          'hidden',
+          'bg-emerald-50', 'border-emerald-200', 'text-emerald-900',
+          'bg-rose-50', 'border-rose-200', 'text-rose-900'
+        );
+        fb.classList.add(
+          'border',
+          allCorrect ? 'bg-emerald-50' : 'bg-rose-50',
+          allCorrect ? 'border-emerald-200' : 'border-rose-200',
+          allCorrect ? 'text-emerald-900' : 'text-rose-900'
+        );
+
+        const distractors = Array.isArray(p.distractors) ? p.distractors : [];
+        const notesHtml = (p.idiomNotes || [])
+          .map((n) => {
+            const isDist = distractors.includes(n.idiom);
+            const badge = isDist
+              ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[11px] font-bold">干擾詞</span>'
+              : '';
+            return `<li class="text-slate-700"><strong class="text-slate-900">${escapeHtml(n.idiom)}</strong>${badge}：${escapeHtml(n.meaning)}</li>`;
+          })
+          .join('');
+
+        const distText = distractors.length > 0 ? `｜干擾詞：${escapeHtml(distractors.join('、'))}` : '';
+        const statusTitle = allCorrect
+          ? `✅ 太棒了！本篇 ${total} 格全對！`
+          : `📝 本篇答對 ${correctCount} / ${total} 格（正確順序：${escapeHtml(p.answers.join(' → '))}${distText}）`;
+
+        fb.innerHTML = `
+          <div class="font-bold ${allCorrect ? 'text-emerald-700' : 'text-rose-700'}">
+            ${statusTitle}
+          </div>
+          <div class="text-slate-700 leading-relaxed pt-1 border-t ${allCorrect ? 'border-emerald-200/60' : 'border-rose-200/60'}">
+            <span class="font-semibold">語境解析：</span>${escapeHtml(p.explanation)}
+          </div>
+          ${notesHtml ? `<ul class="list-disc pl-5 space-y-0.5 pt-1 text-xs sm:text-sm">${notesHtml}</ul>` : ''}
+        `;
+      }
+
+      return { correct: correctCount, total };
+    }
+
+    function checkAllPassages() {
+      if (!state.practiceData?.passages) return;
+      let totalCorrect = 0;
+      let totalBlanks = 0;
+
+      state.practiceData.passages.forEach((_, pIdx) => {
+        const res = checkSinglePassage(pIdx);
+        totalCorrect += res.correct;
+        totalBlanks += res.total;
+      });
+
+      const pct = totalBlanks > 0 ? Math.round((totalCorrect / totalBlanks) * 100) : 0;
+      scoreBadge.textContent = `得分：${totalCorrect} / ${totalBlanks} 格 (${pct}%)`;
+      scoreBadge.classList.remove('hidden');
+
+      if (totalCorrect === totalBlanks && totalBlanks > 0) {
+        showToast(`太厲害了！全部 ${totalBlanks} 格成語都填對了！`, 'success');
+      } else {
+        showToast(`批改完成：答對 ${totalCorrect} / ${totalBlanks} 格，可參考每篇下方的成語釋義與解析喔！`, 'info');
+      }
+    }
+
     // ==================== Ink-Saving PDF Worksheet Modal & Dynamic A4 Auto-Fit ====================
 
     /**
