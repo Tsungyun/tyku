@@ -8,6 +8,10 @@
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
 
+  <!-- html2canvas & jsPDF for crisp screenshot-to-PDF full-page A4 export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
   <!-- Google Fonts: Inter & Noto Sans TC -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -144,6 +148,63 @@
       color: #047857;
       border-bottom: 2px solid #059669;
       padding: 0 3px;
+    }
+
+    /* Crisp pure-white ink-saving layout used during high-DPI screenshot-to-PDF capture */
+    .pdf-capture-mode {
+      width: 740px !important;
+      max-width: 740px !important;
+      background: #ffffff !important;
+      color: #000000 !important;
+      padding: 6px 8px !important;
+      box-sizing: border-box !important;
+      font-family: 'Inter', 'Noto Sans TC', system-ui, sans-serif !important;
+    }
+    .pdf-capture-mode * {
+      background-color: transparent !important;
+      background-image: none !important;
+      box-shadow: none !important;
+      color: #000000 !important;
+    }
+    .pdf-capture-mode #wsHeader {
+      border-bottom: 1.5px solid #000000 !important;
+      padding-bottom: 6px !important;
+      margin-bottom: var(--ws-header-mb, 10px) !important;
+    }
+    .pdf-capture-mode #wsHeader > div {
+      display: flex !important;
+      flex-direction: row !important;
+      align-items: flex-start !important;
+      justify-content: space-between !important;
+      gap: 10px !important;
+    }
+    .pdf-capture-mode .ws-sign-line {
+      border-bottom: 1.5px solid #000000 !important;
+    }
+    .pdf-capture-mode #wsPassagesList {
+      display: flex !important;
+      flex-direction: column !important;
+      gap: var(--ws-gap, 10px) !important;
+    }
+    .pdf-capture-mode .print-passage-item {
+      border: none !important;
+      padding: 0 !important;
+      margin: 0 !important;
+    }
+    .pdf-capture-mode .ws-word-bank-wrap {
+      margin-bottom: var(--ws-bank-mb, 4px) !important;
+    }
+    .pdf-capture-mode .ws-word-bank {
+      display: inline-block !important;
+      width: auto !important;
+      max-width: 100% !important;
+      border: 1.5px solid #000000 !important;
+      border-radius: 6px !important;
+      padding: 4px 10px !important;
+    }
+    .pdf-capture-mode .ans-filled-idiom {
+      color: #000000 !important;
+      border-bottom: 1.5px solid #000000 !important;
     }
 
     /* ==================== Print / Export PDF Styles (Ink-Saving, Pure White, 4 Passages on 1 A4) ==================== */
@@ -841,11 +902,19 @@
             <span>顯示解答與解析（第二頁）</span>
           </label>
           <button
-            id="triggerPrintPdfBtn"
+            id="exportScreenshotPdfBtn"
             type="button"
             class="px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold shadow-sm transition-colors"
           >
-            🖨️ 列印 / 另存 PDF
+            📸 截圖滿版匯出 PDF
+          </button>
+          <button
+            id="triggerPrintPdfBtn"
+            type="button"
+            class="px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-100 text-xs font-medium transition-colors"
+            title="使用瀏覽器原生列印"
+          >
+            🖨️ 傳統列印
           </button>
           <button
             id="closeWorksheetModalBtn"
@@ -859,31 +928,36 @@
 
       <!-- Printable White Sheet -->
       <div id="printWorksheetView" class="bg-white rounded-2xl shadow-2xl border border-slate-200 p-6 sm:p-8 text-slate-900">
-        <!-- Compact Header (No Score, Class + Name + Parent Signature) -->
-        <div id="wsHeader" class="border-b border-slate-800 pb-3 mb-5">
-          <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-            <div>
-              <h2 id="wsConceptTitle" class="text-base sm:text-lg font-bold text-slate-900 leading-snug"></h2>
-              <p id="wsInstruction" class="text-xs sm:text-sm text-slate-600 mt-1.5 font-medium">★ 請從每題詞庫中選出適當的成語填入括號中（每詞限用一次）。</p>
-            </div>
-            <div id="wsMetaFields" class="text-sm text-slate-700 flex items-start gap-4 shrink-0">
-              <span class="leading-9 whitespace-nowrap">班級：<span class="ws-sign-line ws-sign-line-class inline-block w-16 border-b border-slate-800">&nbsp;</span></span>
-              <div id="wsNameSignStack" class="flex flex-col gap-2 leading-9">
-                <span class="whitespace-nowrap">姓名：<span class="ws-sign-line ws-sign-line-name inline-block w-32 border-b border-slate-800">&nbsp;</span></span>
-                <span class="whitespace-nowrap">家長簽名：<span class="ws-sign-line ws-sign-line-parent inline-block w-48 border-b border-slate-800">&nbsp;</span></span>
+        <!-- Page 1 Capture Wrapper (Header + Passages) -->
+        <div id="wsPage1Capture" class="bg-white">
+          <!-- Compact Header (No Score, Class + Name + Parent Signature) -->
+          <div id="wsHeader" class="border-b border-slate-800 pb-3 mb-5">
+            <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+              <div>
+                <h2 id="wsConceptTitle" class="text-base sm:text-lg font-bold text-slate-900 leading-snug"></h2>
+                <p id="wsInstruction" class="text-xs sm:text-sm text-slate-600 mt-1.5 font-medium">★ 請從每題詞庫中選出適當的成語填入括號中（每詞限用一次）。</p>
+              </div>
+              <div id="wsMetaFields" class="text-sm text-slate-700 flex items-start gap-4 shrink-0">
+                <span class="leading-9 whitespace-nowrap">班級：<span class="ws-sign-line ws-sign-line-class inline-block w-16 border-b border-slate-800">&nbsp;</span></span>
+                <div id="wsNameSignStack" class="flex flex-col gap-2 leading-9">
+                  <span class="whitespace-nowrap">姓名：<span class="ws-sign-line ws-sign-line-name inline-block w-32 border-b border-slate-800">&nbsp;</span></span>
+                  <span class="whitespace-nowrap">家長簽名：<span class="ws-sign-line ws-sign-line-parent inline-block w-48 border-b border-slate-800">&nbsp;</span></span>
+                </div>
               </div>
             </div>
           </div>
-        </div>
 
-        <!-- Passages List (Page 1 A4) -->
-        <div id="wsPassagesList" class="space-y-6"></div>
+          <!-- Passages List (Page 1 A4) -->
+          <div id="wsPassagesList" class="space-y-6"></div>
+        </div>
 
         <!-- Answer Key Section (Page 2 A4) -->
         <div id="wsAnswerKeySection" class="hidden mt-6 pt-5 border-t-2 border-dashed border-slate-300">
-          <div class="no-print text-center text-xs text-slate-400 mb-3">✂️ 列印／另存 PDF 時，參考答案會自動換至第二頁 A4</div>
-          <h3 class="text-sm sm:text-base font-bold text-slate-900 mb-3">【參考答案與成語解析】</h3>
-          <div id="wsAnswerKeyList" class="space-y-4 text-sm text-slate-800"></div>
+          <div class="no-print text-center text-xs text-slate-400 mb-3">✂️ 匯出 PDF 時，參考答案會自動排在第二頁 A4</div>
+          <div id="wsPage2Capture" class="bg-white">
+            <h3 class="text-sm sm:text-base font-bold text-slate-900 mb-3">【參考答案與成語解析】</h3>
+            <div id="wsAnswerKeyList" class="space-y-4 text-sm text-slate-800"></div>
+          </div>
         </div>
       </div>
     </div>
@@ -2274,7 +2348,114 @@
         autoFitWorksheetToA4();
         window.print();
       } catch (err) {
-        showToast('瀏覽器限制列印，您可以直接截圖下方白色考卷區域喔！', 'warning');
+        showToast('瀏覽器限制列印，請改按「📸 截圖滿版匯出 PDF」喔！', 'warning');
+      }
+    });
+
+    /**
+     * Capture a worksheet section offscreen at high DPI (2.5x) in pure-white ink-saving mode
+     */
+    async function captureWorksheetElementToCanvas(sourceEl) {
+      const printView = document.getElementById('printWorksheetView');
+      const wrapper = document.createElement('div');
+      wrapper.className = 'pdf-capture-mode';
+      wrapper.style.cssText = 'position:fixed;left:-10000px;top:0;z-index:-1;background:#ffffff;';
+
+      // Copy auto-fit CSS variables so the captured image uses the exact optimal font/line-height/blank width
+      [
+        '--ws-font-size', '--ws-line-height', '--ws-bank-font-size', '--ws-bank-line-height',
+        '--ws-blank-width', '--ws-gap', '--ws-bank-mb', '--ws-header-mb'
+      ].forEach((prop) => {
+        const val = printView.style.getPropertyValue(prop);
+        if (val) wrapper.style.setProperty(prop, val);
+      });
+
+      const clone = sourceEl.cloneNode(true);
+      clone.classList.remove('hidden');
+      clone.querySelectorAll('.no-print').forEach((el) => el.remove());
+      wrapper.appendChild(clone);
+      document.body.appendChild(wrapper);
+
+      if (document.fonts && document.fonts.ready) {
+        await document.fonts.ready;
+      }
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+      try {
+        return await window.html2canvas(wrapper, {
+          scale: 2.5,
+          backgroundColor: '#ffffff',
+          useCORS: true,
+          logging: false,
+        });
+      } finally {
+        wrapper.remove();
+      }
+    }
+
+    /**
+     * Draw a captured canvas onto an A4 portrait jsPDF page, scaled to fill safely within 10mm margins
+     */
+    function addCanvasFitToA4Page(pdf, canvas, marginMm = 10) {
+      const pageW = 210;
+      const pageH = 297;
+      const maxW = pageW - marginMm * 2;
+      const maxH = pageH - marginMm * 2;
+
+      const scale = Math.min(maxW / canvas.width, maxH / canvas.height);
+      const drawW = canvas.width * scale;
+      const drawH = canvas.height * scale;
+      const offsetX = (pageW - drawW) / 2;
+      const offsetY = marginMm;
+
+      const imgData = canvas.toDataURL('image/png');
+      pdf.addImage(imgData, 'PNG', offsetX, offsetY, drawW, drawH, undefined, 'FAST');
+    }
+
+    /**
+     * Direct Screenshot-to-PDF Full-Page A4 Export (Guaranteed zero overflow, zero clipping)
+     */
+    document.getElementById('exportScreenshotPdfBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('exportScreenshotPdfBtn');
+      const page1El = document.getElementById('wsPage1Capture');
+      const page2El = document.getElementById('wsPage2Capture');
+
+      if (!page1El) return;
+      if (typeof window.html2canvas !== 'function' || !window.jspdf?.jsPDF) {
+        showToast('PDF 匯出套件載入中，請稍候再試或改用「傳統列印」', 'warning');
+        return;
+      }
+
+      const originalText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '⏳ 正在截圖產生滿版 PDF...';
+
+      try {
+        autoFitWorksheetToA4();
+
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+
+        // Page 1: Student Question Sheet (full-width centered inside 10mm safe A4 margins)
+        const canvas1 = await captureWorksheetElementToCanvas(page1El);
+        addCanvasFitToA4Page(pdf, canvas1, 10);
+
+        // Page 2: Answer Key (if checkbox is checked)
+        if (toggleWorksheetAnswers.checked && page2El) {
+          pdf.addPage('a4', 'portrait');
+          const canvas2 = await captureWorksheetElementToCanvas(page2El);
+          addCanvasFitToA4Page(pdf, canvas2, 10);
+        }
+
+        const safeTitle = (state.practiceData?.title || '成語短文選詞填空考卷').replace(/[\\/:*?"<>|]/g, '_');
+        pdf.save(`${safeTitle}.pdf`);
+        showToast('已直接截圖匯出滿版 A4 PDF 考卷！', 'success');
+      } catch (err) {
+        console.error('Screenshot PDF export error:', err);
+        showToast('截圖匯出 PDF 失敗，請改用「傳統列印」再試一次', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = originalText;
       }
     });
 
