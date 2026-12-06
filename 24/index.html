@@ -1608,6 +1608,20 @@
             } catch (err) {
               lastErr = err;
               if (err?.isUserCancel) throw err;
+              if ((err?.isQuotaError || err?.status === 404) && i < modelQueue.length - 1) {
+                continue;
+              }
+              throw err;
+            }
+          }
+          if (!result && lastErr) throw lastErr;
+        }
+
+        const parsed = extractAndParseGeminiJson(result);
+        if (!parsed.passages || !Array.isArray(parsed.passages) || parsed.passages.length === 0) {
+          throw new Error('模型未回傳有效的短文填空題目');
+        }
+
         // Normalize each passage: clean stray brackets, guarantee exact distractor count, ensure passageParts length === answers.length + 1
         const fallbackPool = getIdiomPool(randomGradeSelect.value || 'elementary_high');
         parsed.passages.forEach((p, pIdx) => {
