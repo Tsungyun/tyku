@@ -1,0 +1,2279 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>國語「成語短文選詞填空」練習器</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '"Noto Sans TC"', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+    }
+
+    .dropzone-active {
+      border-color: #059669 !important;
+      background-color: #ecfdf5 !important;
+      transform: scale(1.01);
+    }
+
+    @keyframes pulse-soft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.55; }
+    }
+    .animate-pulse-soft {
+      animation: pulse-soft 1.6s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+
+    /* Interactive Idiom Pill in Word Bank */
+    .idiom-pill {
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+      transition: all 0.15s ease;
+    }
+    .idiom-pill:active {
+      transform: scale(0.95);
+    }
+    .idiom-pill-used {
+      opacity: 0.45;
+      text-decoration: line-through;
+      background-color: #f1f5f9 !important;
+      border-color: #cbd5e1 !important;
+      color: #64748b !important;
+    }
+
+    /* Interactive Inline Blank Slot inside Passage */
+    .blank-slot {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 5.8em;
+      padding: 0 0.45em;
+      margin: 0 0.15em;
+      border-bottom: 2px solid #94a3b8;
+      border-radius: 6px 6px 2px 2px;
+      background-color: #f8fafc;
+      color: #047857;
+      font-weight: 700;
+      cursor: pointer;
+      user-select: none;
+      touch-action: manipulation;
+      vertical-align: baseline;
+      transition: all 0.15s ease;
+    }
+    .blank-slot:hover {
+      background-color: #ecfdf5;
+      border-bottom-color: #059669;
+    }
+    .blank-slot-active {
+      background-color: #d1fae5 !important;
+      border-bottom: 2.5px solid #059669 !important;
+      box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.25);
+    }
+    .blank-slot-correct {
+      background-color: #ecfdf5 !important;
+      border-bottom: 2.5px solid #059669 !important;
+      color: #065f46 !important;
+    }
+    .blank-slot-wrong {
+      background-color: #fff1f2 !important;
+      border-bottom: 2.5px solid #e11d48 !important;
+      color: #9f1239 !important;
+    }
+
+    /* Printed blank space wide enough for handwriting 4 Chinese characters */
+    .ws-blank-wrap {
+      display: inline-block;
+      white-space: nowrap;
+    }
+
+    .ws-blank-space {
+      display: inline-block;
+      min-width: 10em;
+      text-align: center;
+    }
+
+    /* Match screen preview font size to true print size (WYSIWYG) */
+    .ws-word-bank {
+      display: inline-block;
+      max-width: 100%;
+      box-sizing: border-box;
+      font-size: 14pt !important;
+      line-height: 20pt !important;
+    }
+
+    .ws-passage-body {
+      font-size: 15pt !important;
+      line-height: 24pt !important;
+    }
+
+    /* Answer key filled-in idiom styling */
+    .ans-filled-idiom {
+      font-weight: 700;
+      color: #047857;
+      border-bottom: 2px solid #059669;
+      padding: 0 3px;
+    }
+
+    /* ==================== Print / Export PDF Styles (Ink-Saving, Pure White, Safe Margins) ==================== */
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 14mm 16mm;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box !important;
+      }
+
+      html,
+      body {
+        display: block !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+        font-size: 14.5pt !important;
+        line-height: 22pt !important;
+        -webkit-print-color-adjust: economy;
+        print-color-adjust: economy;
+      }
+
+      .no-print {
+        display: none !important;
+      }
+
+      #worksheetModal {
+        position: static !important;
+        background: transparent !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        width: 100% !important;
+        overflow: visible !important;
+      }
+
+      /* Prevent max-w-3xl from exceeding A4 printable width and triggering shrink-to-fit */
+      #worksheetModal > div {
+        max-width: 100% !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+
+      /* Guaranteed inner safe padding so borders and text never get clipped on any side */
+      #printWorksheetView {
+        display: block !important;
+        position: static !important;
+        width: 100% !important;
+        padding: 3mm 5mm !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+        border: none !important;
+        background: #ffffff !important;
+        max-width: 100% !important;
+        overflow-wrap: break-word !important;
+      }
+
+      /* Pure white, zero background fills or gray shading to save ink */
+      #printWorksheetView,
+      #printWorksheetView * {
+        background-color: transparent !important;
+        background-image: none !important;
+        box-shadow: none !important;
+        color: #000000 !important;
+      }
+
+      /* Compact header guaranteed to stay strictly within printable width */
+      #wsHeader {
+        padding-bottom: 6px !important;
+        margin-bottom: 12px !important;
+        border-bottom: 1px solid #000000 !important;
+      }
+
+      #wsHeader > div {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: flex-start !important;
+        justify-content: space-between !important;
+        gap: 8px !important;
+        width: 100% !important;
+      }
+
+      #wsHeader > div > div:first-child {
+        flex: 1 1 0% !important;
+        min-width: 0 !important;
+      }
+
+      #wsConceptTitle {
+        font-size: 13.5pt !important;
+        line-height: 18pt !important;
+      }
+
+      #wsInstruction {
+        font-size: 11pt !important;
+        line-height: 16pt !important;
+        white-space: normal !important;
+      }
+
+      #wsMetaFields {
+        gap: 10px !important;
+        flex-shrink: 0 !important;
+      }
+
+      #wsMetaFields,
+      #wsMetaFields * {
+        font-size: 12pt !important;
+        line-height: 26pt !important;
+      }
+
+      #wsNameSignStack {
+        gap: 4px !important;
+      }
+
+      .ws-sign-line {
+        display: inline-block !important;
+        border-bottom: 1px solid #000000 !important;
+        vertical-align: baseline !important;
+      }
+
+      .ws-sign-line-class {
+        width: 13mm !important;
+      }
+
+      .ws-sign-line-name {
+        width: 24mm !important;
+      }
+
+      .ws-sign-line-parent {
+        width: 38mm !important;
+      }
+
+      /* Passages Layout on Page 1 */
+      #wsPassagesList {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 14px !important;
+      }
+
+      .print-passage-item {
+        break-inside: avoid;
+        page-break-inside: avoid;
+        border: none !important;
+        padding: 0 0 4px 0 !important;
+      }
+
+      /* Compact word bank box sized strictly to its content so the right border never stretches or clips */
+      .ws-word-bank {
+        display: inline-block !important;
+        width: auto !important;
+        max-width: 100% !important;
+        border: 1px solid #000000 !important;
+        border-radius: 4px !important;
+        padding: 3px 10px !important;
+        margin-bottom: 6px !important;
+        font-size: 14pt !important;
+        line-height: 20pt !important;
+      }
+
+      .ws-passage-body,
+      .ws-passage-body * {
+        font-size: 15pt !important;
+        line-height: 24pt !important;
+      }
+
+      .ws-blank-space {
+        min-width: 44mm !important;
+      }
+
+      /* Force Answer Key onto Page 2 (A4) */
+      #wsAnswerKeySection {
+        page-break-before: always !important;
+        break-before: page !important;
+        margin-top: 0 !important;
+        padding-top: 0 !important;
+        border-top: none !important;
+      }
+
+      #wsAnswerKeySection h3 {
+        font-size: 14pt !important;
+        line-height: 20pt !important;
+        margin-bottom: 8px !important;
+      }
+
+      #wsAnswerKeyList {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 10px !important;
+      }
+
+      #wsAnswerKeyList .print-passage-item,
+      #wsAnswerKeyList .print-passage-item * {
+        border: none !important;
+        border-radius: 0 !important;
+        padding: 0 0 4px 0 !important;
+        font-size: 14pt !important;
+        line-height: 20pt !important;
+      }
+
+      .ans-filled-idiom {
+        color: #000000 !important;
+        font-weight: 700 !important;
+        border-bottom: 1.5px solid #000000 !important;
+      }
+    }
+  </style>
+</head>
+
+<body class="bg-emerald-50/40 text-slate-800 min-h-screen flex flex-col antialiased selection:bg-emerald-100 selection:text-emerald-900">
+
+  <!-- ==================== Top Navigation Header ==================== -->
+  <header class="no-print sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-emerald-200/70 shadow-sm">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm font-bold text-lg">
+          填
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">國語「成語短文選詞填空」練習器</h1>
+          <p class="text-xs text-slate-500 hidden sm:block">五選四（含 1 干擾成語）短文填空 → 點擊成語填入作答 → 省墨 PDF 考卷</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button
+          id="openApiSettingsBtn"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors"
+          title="若遇 403 權限錯誤，可在此填入個人 Gemini API Key"
+        >
+          <span>⚙️</span>
+          <span class="hidden sm:inline">API 設定</span>
+        </button>
+
+        <button
+          id="resetAllBtn"
+          type="button"
+          class="hidden items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-medium bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200/80 transition-colors"
+        >
+          <span>＋</span>
+          <span>換新題目</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== Toast Notification Container ==================== -->
+  <div id="toastContainer" class="no-print fixed top-20 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-xs w-full"></div>
+
+  <!-- ==================== Main Workspace ==================== -->
+  <main class="no-print flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 pb-24">
+
+    <!-- ===== Section 1: Input Area (Random / Screenshot / Custom) ===== -->
+    <section id="uploadSection" class="transition-all duration-300">
+      <div class="bg-white rounded-2xl shadow-sm border border-emerald-200/70 p-5 sm:p-8">
+        <div class="text-center max-w-xl mx-auto mb-6">
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200/70 text-xs font-semibold mb-3">
+            <span>✨</span> Gemini AI 國語成語運用 × 語境選詞填空（含干擾詞）
+          </span>
+          <h2 class="text-xl sm:text-2xl font-bold text-slate-900 mb-2">選出適當的成語填入短文括號中</h2>
+          <p class="text-sm text-slate-500">
+            完全比照習作「5 個選項填 4 格（1 個為干擾項）」題型，支援亂數自動出題、截圖仿寫與自訂成語！
+          </p>
+        </div>
+
+        <!-- Mode Tabs -->
+        <div class="flex justify-center mb-5">
+          <div class="inline-flex flex-wrap justify-center p-1 rounded-2xl bg-slate-100 border border-slate-200/80 gap-1">
+            <button
+              id="tabRandomBtn"
+              type="button"
+              class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white text-emerald-700 shadow-sm transition-all"
+            >
+              🎲 亂數自動出題
+            </button>
+            <button
+              id="tabImageBtn"
+              type="button"
+              class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition-all"
+            >
+              📸 截圖辨識出題
+            </button>
+            <button
+              id="tabTextBtn"
+              type="button"
+              class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition-all"
+            >
+              ✍️ 指定成語／主題
+            </button>
+          </div>
+        </div>
+
+        <!-- Panel 0: Random Generator -->
+        <div id="randomInputPanel" class="space-y-4">
+          <div class="rounded-2xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50/70 via-white to-slate-50/70 p-4 sm:p-6 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm sm:text-base font-bold text-slate-800 flex items-center gap-1.5">
+                  <span>🎯</span> 台灣國小～高中「成語短文選詞填空」自動命題庫
+                </h3>
+                <p class="text-xs text-slate-500 mt-0.5">
+                  每篇短文皆由系統亂數抽詞並自動安插 1 個干擾成語，訓練學生依上下文精準辨義！
+                </p>
+              </div>
+              <span id="bankCountHint" class="inline-flex items-center self-start sm:self-center px-2.5 py-1 rounded-full bg-emerald-100/80 text-emerald-800 text-xs font-semibold shrink-0">
+                內建 500 個精選成語
+              </span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div class="space-y-1">
+                <label for="randomGradeSelect" class="block text-xs font-semibold text-slate-600">適用學習階段</label>
+                <select
+                  id="randomGradeSelect"
+                  class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                >
+                  <option value="elementary_mid">國小中年級（三、四年級・125 詞）</option>
+                  <option value="elementary_high" selected>國小高年級（五、六年級・125 詞）</option>
+                  <option value="junior_high">國中（七～九年級・125 詞）</option>
+                  <option value="high_school">高中進階（學測成語運用・125 詞）</option>
+                  <option value="all">國小到高中綜合隨機（500 成語）</option>
+                </select>
+              </div>
+
+              <div class="space-y-1">
+                <label for="randomPassageCountSelect" class="block text-xs font-semibold text-slate-600">生成短文篇數</label>
+                <select
+                  id="randomPassageCountSelect"
+                  class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                >
+                  <option value="2">2 篇短文（8 格）</option>
+                  <option value="3">3 篇短文（12 格）</option>
+                  <option value="4" selected>4 篇短文（16 格，單頁 A4 剛剛好）</option>
+                  <option value="5">5 篇短文（20 格）</option>
+                </select>
+              </div>
+
+              <div class="space-y-1">
+                <label for="randomBlanksSelect" class="block text-xs font-semibold text-slate-600">每篇填空設計</label>
+                <select
+                  id="randomBlanksSelect"
+                  class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                >
+                  <option value="4" selected>5 選 4（4 格＋1 干擾詞，同附件）</option>
+                  <option value="3">4 選 3（3 格＋1 干擾詞，較簡易）</option>
+                </select>
+              </div>
+            </div>
+
+            <label class="flex items-center gap-2 text-xs sm:text-sm text-slate-700 bg-white/80 border border-emerald-200/70 rounded-xl px-3 py-2 cursor-pointer select-none">
+              <input id="unlimitedAiCheckbox" type="checkbox" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 w-4 h-4" />
+              <span><strong>✨ 啟用 AI 無限新成語模式</strong>（突破內建 500 成語庫，由 AI 自由搭配更多教育部標準成語）</span>
+            </label>
+
+            <div class="pt-1 flex flex-col sm:flex-row items-center justify-between gap-3">
+              <span class="text-xs text-slate-400">
+                💡 詞庫選項會自動隨機打散順序，並確保每格答案唯一不重複！
+              </span>
+              <button
+                id="generateFromRandomBtn"
+                type="button"
+                class="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm hover:shadow transition-all"
+              >
+                🎲 立即亂數出題
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel A: Image Upload / Drop / Paste -->
+        <div id="imageInputPanel" class="hidden">
+          <div
+            id="dropZone"
+            tabindex="0"
+            role="button"
+            aria-label="拖移或點擊上傳國語習作截圖"
+            class="relative border-2 border-dashed border-slate-300 hover:border-emerald-400 hover:bg-emerald-50/40 rounded-2xl p-8 sm:p-11 text-center cursor-pointer transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2"
+          >
+            <input id="fileInput" type="file" accept="image/*" class="hidden" />
+
+            <div class="flex flex-col items-center justify-center gap-3 pointer-events-none">
+              <div class="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shadow-inner">
+                <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+                </svg>
+              </div>
+              <div>
+                <p class="text-base font-semibold text-slate-700">拖移國語習作截圖到這裡，或點擊選擇檔案</p>
+                <p class="text-xs text-slate-400 mt-1">也可以直接按 <kbd class="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded text-[11px] font-mono text-slate-600">Ctrl+V</kbd> / <kbd class="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded text-[11px] font-mono text-slate-600">⌘V</kbd> 貼上截圖</p>
+              </div>
+              <div class="mt-2 flex flex-wrap items-center justify-center gap-2">
+                <button
+                  id="pasteClipboardBtn"
+                  type="button"
+                  class="pointer-events-auto px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200/80 text-xs font-semibold transition-colors"
+                >
+                  📋 從剪貼簿貼上截圖
+                </button>
+                <span class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-600 text-xs font-medium">🖱️ 拖移放開</span>
+                <span class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-600 text-xs font-medium">📁 點擊選取檔案</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3 pt-4 border-t border-slate-100">
+            <div class="flex items-center gap-2 text-xs sm:text-sm text-slate-600">
+              <span class="font-semibold text-slate-700 shrink-0">仿寫策略：</span>
+              <select
+                id="imageStrategySelect"
+                class="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              >
+                <option value="same_idioms" selected>沿用原圖成語，重新編寫全新短文情境</option>
+                <option value="new_idioms">換一批同程度的新成語，仿寫全新短文</option>
+              </select>
+            </div>
+            <div class="flex items-center gap-2 text-xs sm:text-sm text-slate-600">
+              <span class="font-semibold text-slate-700 shrink-0">生成篇數：</span>
+              <select
+                id="imageCountSelect"
+                class="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              >
+                <option value="2">2 篇短文</option>
+                <option value="3">3 篇短文</option>
+                <option value="4" selected>4 篇短文（預設，單頁 A4）</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel B: Custom Idioms or Themes -->
+        <div id="textInputPanel" class="hidden space-y-4">
+          <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5 space-y-3">
+            <label for="manualTopicInput" class="block text-sm font-bold text-slate-800">
+              輸入指定成語（或短文情境主題，留空由 AI 自動搭配）
+            </label>
+            <input
+              id="manualTopicInput"
+              type="text"
+              placeholder="例如：遙不可及、不約而同、不知不覺、不知所措，或輸入「校外教學、運動會」..."
+              class="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 text-sm sm:text-base outline-none transition-all"
+            />
+
+            <div class="space-y-1.5">
+              <span class="text-xs font-medium text-slate-500">快速帶入常見主題或課本成語：</span>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" data-sample="遙不可及、不約而同、不知不覺、不知所措、熟能生巧、此起彼落、平分秋色、千變萬化" class="sample-chip px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-50 text-slate-600 hover:text-emerald-800 border border-slate-200 text-xs font-medium transition-colors">附件同款成語重寫新短文</button>
+                <button type="button" data-sample="校園運動會、音樂發表會、社區畫展、登山健行" class="sample-chip px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-50 text-slate-600 hover:text-emerald-800 border border-slate-200 text-xs font-medium transition-colors">四大校園生活主題</button>
+                <button type="button" data-sample="自然風景、動物觀察、科學實驗、閱讀心得" class="sample-chip px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-50 text-slate-600 hover:text-emerald-800 border border-slate-200 text-xs font-medium transition-colors">自然與閱讀主題</button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="flex items-center gap-2 text-xs sm:text-sm text-slate-600">
+                <span class="font-semibold text-slate-700 shrink-0">適用年級：</span>
+                <select
+                  id="textGradeSelect"
+                  class="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                >
+                  <option value="國小中年級（三、四年級）">國小中年級（三、四年級）</option>
+                  <option value="國小高年級（五、六年級）" selected>國小高年級（五、六年級）</option>
+                  <option value="國中（七～九年級）">國中（七～九年級）</option>
+                  <option value="高中進階">高中進階</option>
+                </select>
+              </div>
+              <div class="flex items-center gap-2 text-xs sm:text-sm text-slate-600">
+                <span class="font-semibold text-slate-700 shrink-0">生成篇數：</span>
+                <select
+                  id="textCountSelect"
+                  class="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                >
+                  <option value="2">2 篇短文</option>
+                  <option value="3">3 篇短文</option>
+                  <option value="4" selected>4 篇短文（預設，單頁 A4）</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="pt-1 flex justify-end">
+              <button
+                id="generateFromTextBtn"
+                type="button"
+                class="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm transition-colors"
+              >
+                ✨ 生成成語短文填空題
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Error Diagnostic Banner -->
+        <div id="errorBanner" class="hidden mt-4 rounded-xl bg-rose-50 border border-rose-200 p-3.5 text-left">
+          <div class="flex items-start justify-between gap-3">
+            <div class="space-y-1 text-xs sm:text-sm text-rose-800">
+              <div class="font-bold flex items-center gap-1.5">
+                <span>⚠️ 生成未完成</span>
+              </div>
+              <p id="errorBannerDetail" class="text-rose-700 break-all"></p>
+              <p id="errorBannerHint" class="hidden text-xs text-rose-600 pt-1"></p>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-1.5 shrink-0">
+              <button
+                id="errorOpenApiBtn"
+                type="button"
+                class="hidden px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition-colors"
+              >
+                填入 API Key
+              </button>
+              <button
+                id="retryLastBtn"
+                type="button"
+                class="hidden px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-colors"
+              >
+                重新生成
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Section 2: Loading State ===== -->
+    <section id="loadingSection" class="hidden">
+      <div class="bg-white rounded-2xl shadow-sm border border-emerald-200/70 p-6 sm:p-10 text-center">
+        <div class="max-w-md mx-auto">
+          <div id="loadingPreviewWrap" class="hidden mb-5 flex justify-center">
+            <img
+              id="loadingPreviewImg"
+              src=""
+              alt="上傳的題目預覽"
+              class="max-h-44 rounded-xl border border-slate-200 shadow-sm object-contain bg-slate-50 p-1"
+            />
+          </div>
+          <div class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-emerald-50 text-emerald-600 mb-3">
+            <svg class="w-6 h-6 animate-spin" fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+            </svg>
+          </div>
+          <h3 class="text-lg font-bold text-slate-900 mb-1">Gemini 正在編寫成語短文選詞填空...</h3>
+          <p id="loadingStatusText" class="text-sm text-slate-500 animate-pulse-soft">
+            正在構思連貫生活短文、安插干擾成語並核對語境唯一性
+          </p>
+          <p id="loadingTimerText" class="text-xs text-slate-400 mt-2 font-mono">已等待 0 秒</p>
+          <div class="mt-5">
+            <button
+              id="cancelGenerateBtn"
+              type="button"
+              class="px-4 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold transition-colors"
+            >
+              取消返回
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Section 3: Interactive Practice Workspace ===== -->
+    <section id="practiceSection" class="hidden space-y-5">
+
+      <!-- Header Summary Card -->
+      <div class="bg-white rounded-2xl shadow-sm border border-emerald-200/70 p-4 sm:p-5">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="space-y-1.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-semibold tracking-wide">
+                成語短文填空
+              </span>
+              <h2 id="conceptTitle" class="text-lg sm:text-xl font-bold text-slate-900"></h2>
+              <span id="questionCountBadge" class="px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200 text-xs font-semibold"></span>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-500">
+              👆 先點選短文中的<strong>空白括號</strong>，再點擊上方詞庫中的<strong>成語</strong>即可填入（點已填好的括號可清除重選；每題組各有 1 個多餘干擾詞）。
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              id="toggleOriginalBtn"
+              type="button"
+              class="hidden px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs sm:text-sm font-medium text-slate-700 transition-colors"
+            >
+              🖼️ 原題截圖
+            </button>
+            <button
+              id="openWorksheetBtn"
+              type="button"
+              class="px-3 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-xs sm:text-sm font-semibold text-emerald-800 transition-colors"
+            >
+              📄 考卷 PDF / 截圖模式
+            </button>
+            <button
+              id="regenerateBtn"
+              type="button"
+              class="px-3 py-1.5 rounded-xl border border-teal-200 bg-teal-50 hover:bg-teal-100 text-xs sm:text-sm font-medium text-teal-800 transition-colors"
+            >
+              🔄 再出一組新題
+            </button>
+          </div>
+        </div>
+
+        <!-- Collapsible Original Screenshot Panel -->
+        <div id="originalImagePanel" class="hidden mt-4 pt-4 border-t border-slate-100">
+          <div class="flex flex-col sm:flex-row gap-4 items-start">
+            <img
+              id="originalPreviewImg"
+              src=""
+              alt="原題截圖"
+              class="max-h-52 rounded-xl border border-slate-200 bg-slate-50 p-1 object-contain"
+            />
+            <div class="flex-1 text-sm text-slate-600 space-y-1.5">
+              <div class="text-xs font-semibold text-slate-400 uppercase tracking-wider">辨識出的原題重點</div>
+              <div id="originalSummaryText" class="leading-relaxed bg-slate-50 rounded-xl p-3 border border-slate-100"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Progress & Grading Bar -->
+      <div class="bg-white rounded-2xl shadow-sm border border-emerald-200/70 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <span class="text-xs sm:text-sm font-medium text-slate-600">
+            作答進度：<strong id="answeredCountText" class="text-emerald-600">0</strong> / <span id="totalBlanksText">0</span> 格
+          </span>
+          <span id="scoreBadge" class="hidden px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200"></span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button
+            id="checkAllBtn"
+            type="button"
+            class="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition-colors"
+          >
+            ✓ 全部對答案
+          </button>
+          <button
+            id="clearAllAnswersBtn"
+            type="button"
+            class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs sm:text-sm font-medium transition-colors"
+          >
+            清空全部
+          </button>
+        </div>
+      </div>
+
+      <!-- Passages Container -->
+      <div id="passagesContainer" class="space-y-6"></div>
+
+      <!-- Bottom Footer Actions -->
+      <div class="flex flex-wrap justify-center gap-3 pt-2">
+        <button
+          id="bottomCheckAllBtn"
+          type="button"
+          class="w-full sm:w-auto px-7 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-md hover:shadow-lg transition-all text-sm sm:text-base"
+        >
+          ✓ 批改全部題目並查看成語解析
+        </button>
+        <button
+          id="bottomWorksheetBtn"
+          type="button"
+          class="w-full sm:w-auto px-6 py-3 rounded-2xl bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold shadow-sm transition-all text-sm sm:text-base"
+        >
+          📄 匯出考卷 PDF / 截圖檢視
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== Clean Ink-Saving PDF Worksheet Modal ==================== -->
+  <div id="worksheetModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm overflow-y-auto p-3 sm:p-6">
+    <div class="max-w-3xl mx-auto space-y-3">
+      <!-- Top Control Bar -->
+      <div class="no-print sticky top-2 z-10 bg-slate-900/95 text-white rounded-2xl px-4 py-3 shadow-xl flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 text-xs sm:text-sm font-semibold">
+          <span>📄 省墨考卷預覽（雙重加寬安全邊界 / 15.5pt 文章 / 25pt 行距 / 純白無底色）</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="inline-flex items-center gap-1.5 text-xs bg-slate-800 px-2.5 py-1.5 rounded-xl cursor-pointer select-none">
+            <input id="toggleWorksheetAnswers" type="checkbox" class="rounded border-slate-500 text-emerald-500" />
+            <span>顯示解答與解析（第二頁）</span>
+          </label>
+          <button
+            id="triggerPrintPdfBtn"
+            type="button"
+            class="px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold shadow-sm transition-colors"
+          >
+            🖨️ 列印 / 另存 PDF
+          </button>
+          <button
+            id="closeWorksheetModalBtn"
+            type="button"
+            class="px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-100 text-xs font-medium transition-colors"
+          >
+            關閉返回
+          </button>
+        </div>
+      </div>
+
+      <!-- Printable White Sheet -->
+      <div id="printWorksheetView" class="bg-white rounded-2xl shadow-2xl border border-slate-200 p-6 sm:p-8 text-slate-900">
+        <!-- Compact Header (No Score, Class + Name + Parent Signature) -->
+        <div id="wsHeader" class="border-b border-slate-800 pb-3 mb-5">
+          <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+            <div>
+              <h2 id="wsConceptTitle" class="text-base sm:text-lg font-bold text-slate-900 leading-snug"></h2>
+              <p id="wsInstruction" class="text-xs sm:text-sm text-slate-600 mt-1.5 font-medium">★ 請從每題詞庫中選出適當的成語填入括號中（每詞限用一次）。</p>
+            </div>
+            <div id="wsMetaFields" class="text-sm text-slate-700 flex items-start gap-4 shrink-0">
+              <span class="leading-9 whitespace-nowrap">班級：<span class="ws-sign-line ws-sign-line-class inline-block w-16 border-b border-slate-800">&nbsp;</span></span>
+              <div id="wsNameSignStack" class="flex flex-col gap-2 leading-9">
+                <span class="whitespace-nowrap">姓名：<span class="ws-sign-line ws-sign-line-name inline-block w-32 border-b border-slate-800">&nbsp;</span></span>
+                <span class="whitespace-nowrap">家長簽名：<span class="ws-sign-line ws-sign-line-parent inline-block w-48 border-b border-slate-800">&nbsp;</span></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Passages List (Page 1 A4) -->
+        <div id="wsPassagesList" class="space-y-6"></div>
+
+        <!-- Answer Key Section (Page 2 A4) -->
+        <div id="wsAnswerKeySection" class="hidden mt-6 pt-5 border-t-2 border-dashed border-slate-300">
+          <div class="no-print text-center text-xs text-slate-400 mb-3">✂️ 列印／另存 PDF 時，參考答案會自動換至第二頁 A4</div>
+          <h3 class="text-sm sm:text-base font-bold text-slate-900 mb-3">【參考答案與成語解析】</h3>
+          <div id="wsAnswerKeyList" class="space-y-4 text-sm text-slate-800"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== Optional API Key Settings Modal ==================== -->
+  <div id="apiSettingsModal" class="no-print hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-5 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">⚙️ Gemini API 金鑰設定（選填）</h3>
+        <button id="closeApiModalBtn" type="button" class="text-slate-400 hover:text-slate-600 text-lg leading-none px-1">✕</button>
+      </div>
+      <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+        預設會自動使用預覽環境內建連線，並與先前練習器共用本機儲存的 API Key。若遇 <strong>403 Permission denied</strong>，可到
+        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-emerald-700 underline font-medium">Google AI Studio</a>
+        免費取得金鑰貼在下方。
+      </p>
+      <div class="space-y-1.5">
+        <label for="customApiKeyInput" class="block text-xs font-semibold text-slate-700">個人 Gemini API Key</label>
+        <input
+          id="customApiKeyInput"
+          type="password"
+          autocomplete="off"
+          placeholder="AIzaSy..."
+          class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 text-sm outline-none"
+        />
+      </div>
+      <div class="space-y-1.5">
+        <label for="customModelSelect" class="block text-xs font-semibold text-slate-700">使用模型（額度滿會自動切換備援）</label>
+        <select
+          id="customModelSelect"
+          class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 text-sm outline-none"
+        >
+          <option value="gemini-3-flash-preview">gemini-3-flash-preview（預設，品質最佳）</option>
+          <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite（新版輕量高速備援，獨立額度）</option>
+          <option value="gemini-2.5-flash">gemini-2.5-flash（備援模型，獨立每日額度）</option>
+        </select>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button
+          id="clearApiKeyBtn"
+          type="button"
+          class="px-3 py-1.5 rounded-xl text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 transition-colors"
+        >
+          清除並用預設
+        </button>
+        <button
+          id="saveApiKeyBtn"
+          type="button"
+          class="px-4 py-1.5 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors"
+        >
+          儲存金鑰
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 專屬版權宣告頁尾 -->
+  <div class="no-print text-center text-gray-400 text-sm mt-8 mb-4 tracking-wider">
+    &copy; 谷宗芸老師設計 / AI 輔助生成
+  </div>
+
+  <!-- ==================== Application Logic ==================== -->
+  <script>
+    /**
+     * Built-in Curated 500-Idiom Bank (Taiwan Elementary to High School, 125 per level)
+     */
+    const TAIWAN_IDIOM_BANK = {
+      elementary_mid: [
+        '不約而同', '不知不覺', '依依不捨', '迫不及待', '津津有味', '聚精會神', '異口同聲', '手舞足蹈', '興高采烈', '眉開眼笑',
+        '垂頭喪氣', '半途而廢', '持之以恆', '一心一意', '三心二意', '七上八下', '五顏六色', '鳥語花香', '風和日麗', '傾盆大雨',
+        '烈日當空', '四面八方', '人山人海', '水泄不通', '熱淚盈眶', '目瞪口呆', '大吃一驚', '自言自語', '胡思亂想', '馬馬虎虎',
+        '一舉兩得', '一乾二淨', '雪中送炭', '錦上添花', '井底之蛙', '守株待兔', '畫蛇添足', '對牛彈琴', '亡羊補牢', '胸有成竹',
+        '一模一樣', '一目了然', '一帆風順', '一箭雙鵰', '一清二楚', '一板一眼', '一鳴驚人', '一無所有', '一氣呵成', '一視同仁',
+        '七嘴八舌', '七手八腳', '九牛一毛', '十全十美', '百發百中', '百看不厭', '千方百計', '千山萬水', '萬紫千紅', '五光十色',
+        '春暖花開', '秋高氣爽', '天寒地凍', '萬里無雲', '晴空萬里', '烏雲密布', '電閃雷鳴', '狂風暴雨', '冰天雪地', '春色滿園',
+        '山明水秀', '綠意盎然', '枝繁葉茂', '生氣勃勃', '欣欣向榮', '花團錦簇', '奼紫嫣紅', '落葉歸根', '草長鶯飛', '水天一色',
+        '歡天喜地', '喜氣洋洋', '笑逐顏開', '心花怒放', '樂不可支', '欣喜若狂', '怒氣沖沖', '火冒三丈', '暴跳如雷', '悶悶不樂',
+        '無精打采', '唉聲嘆氣', '提心吊膽', '膽戰心驚', '心驚膽跳', '慌慌張張', '急急忙忙', '手忙腳亂', '灰心喪氣', '哭笑不得',
+        '專心致志', '全神貫注', '目不轉睛', '學而不厭', '手不釋卷', '勤能補拙', '笨鳥先飛', '水滴石穿', '鐵杵磨針', '溫故知新',
+        '不恥下問', '名列前茅', '突飛猛進', '日新月異', '腳踏實地', '實事求是', '助人為樂', '熱心助人', '樂善好施', '拾金不昧',
+        '見義勇為', '言而有信', '尊師重道', '和藹可親', '平易近人'
+      ],
+      elementary_high: [
+        '遙不可及', '不知所措', '熟能生巧', '此起彼落', '平分秋色', '千變萬化', '披星戴月', '全力以赴', '循序漸進', '按部就班',
+        '精益求精', '得心應手', '游刃有餘', '事半功倍', '迎刃而解', '水落石出', '豁然開朗', '茅塞頓開', '恍然大悟', '如願以償',
+        '喜出望外', '心曠神怡', '流連忘返', '美不勝收', '鬼斧神工', '栩栩如生', '維妙維肖', '巧奪天工', '琳瑯滿目', '目不暇給',
+        '絡繹不絕', '川流不息', '鴉雀無聲', '震耳欲聾', '驚心動魄', '扣人心弦', '身歷其境', '感同身受', '飲水思源', '同舟共濟',
+        '不遺餘力', '竭盡所能', '爭分奪秒', '分秒必爭', '風塵僕僕', '跋山涉水', '翻山越嶺', '披荊斬棘', '乘風破浪', '勇往直前',
+        '百折不撓', '堅韌不拔', '再接再厲', '發憤圖強', '自強不息', '力爭上游', '出類拔萃', '鶴立雞群', '脫穎而出', '首屈一指',
+        '名聞遐邇', '家喻戶曉', '眾所周知', '舉世聞名', '有口皆碑', '讚不絕口', '交口稱讚', '拍案叫絕', '嘆為觀止', '刮目相看',
+        '另眼相看', '寬宏大量', '海納百川', '推己及人', '設身處地', '將心比心', '化險為夷', '轉危為安', '逢凶化吉', '絕地反攻',
+        '齊心協力', '眾志成城', '團結一致', '和衷共濟', '群策群力', '互通有無', '守望相助', '患難與共', '肝膽相照', '情同手足',
+        '莫逆之交', '志同道合', '一見如故', '相談甚歡', '無話不談', '開誠布公', '坦誠相見', '言聽計從', '一呼百應', '眾望所歸',
+        '井然有序', '有條不紊', '條理分明', '一絲不苟', '精雕細琢', '獨具匠心', '別具一格', '推心置腹', '語重心長', '苦口婆心',
+        '循循善誘', '因材施教', '教學相長', '潛心研究', '博覽群書', '學富五車', '才高八斗', '妙筆生花', '文思泉湧', '出口成章',
+        '能言善道', '口若懸河', '滔滔不絕', '繪聲繪影', '聲情並茂'
+      ],
+      junior_high: [
+        '鍥而不捨', '孜孜不倦', '廢寢忘食', '囊螢映雪', '破釜沉舟', '臥薪嘗膽', '韜光養晦', '厚積薄發', '相輔相成', '相得益彰',
+        '互為表裡', '截然不同', '大相逕庭', '迥然不同', '南轅北轍', '背道而馳', '居安思危', '未雨綢繆', '防微杜漸', '曲突徙薪',
+        '見微知著', '一葉知秋', '舉一反三', '觸類旁通', '深入淺出', '言簡意賅', '字字珠璣', '鞭辟入裡', '入木三分', '膾炙人口',
+        '雅俗共賞', '引人入勝', '不卑不亢', '從容不迫', '泰然自若', '處變不驚', '臨危不亂', '當機立斷', '果斷剛毅', '高瞻遠矚',
+        '深謀遠慮', '運籌帷幄', '決勝千里', '審時度勢', '因勢利導', '隨機應變', '見機行事', '左右逢源', '八面玲瓏', '面面俱到',
+        '滴水不漏', '天衣無縫', '無懈可擊', '完美無瑕', '白璧無瑕', '瑕不掩瑜', '美中不足', '功虧一簣', '前功盡棄', '功敗垂成',
+        '水到渠成', '瓜熟蒂落', '順理成章', '自然而然', '情理之中', '出人意表', '出奇制勝', '另闢蹊徑', '獨闢蹊徑', '標新立異',
+        '不落窠臼', '陳腔濫調', '老生常談', '拾人牙慧', '人云亦云', '隨波逐流', '同流合污', '潔身自愛', '清風亮節', '兩袖清風',
+        '剛正不阿', '大公無私', '鐵面無私', '明察秋毫', '洞燭機先', '真知灼見', '一針見血', '切中要害', '力透紙背', '畫龍點睛',
+        '點石成金', '錦心繡口', '行雲流水', '抑揚頓挫', '娓娓道來', '侃侃而談', '振振有詞', '理直氣壯', '義正詞嚴', '慷慨激昂',
+        '語驚四座', '一語中的', '言之鑿鑿', '言之成理', '自圓其說', '自相矛盾', '漏洞百出', '捉襟見肘', '左支右絀', '進退維谷',
+        '左右為難', '舉棋不定', '優柔寡斷', '裹足不前', '躊躇滿志', '意氣風發', '雄心壯志', '壯志凌雲', '豪情萬丈', '氣吞山河',
+        '勢如破竹', '所向披靡', '銳不可當', '一鼓作氣', '旗開得勝'
+      ],
+      high_school: [
+        '簞食瓢飲', '安貧樂道', '風行草偃', '潛移默化', '耳濡目染', '春風化雨', '集思廣益', '從善如流', '虛懷若谷', '戒慎恐懼',
+        '戰戰兢兢', '如履薄冰', '曲高和寡', '陽春白雪', '獨樹一幟', '別出心裁', '推陳出新', '去蕪存菁', '繼往開來', '薪火相傳',
+        '微言大義', '言外之意', '弦外之音', '耐人尋味', '曲折離奇', '峰迴路轉', '柳暗花明', '絕處逢生', '置之死地', '力挽狂瀾',
+        '中流砥柱', '擎天之柱', '杯水車薪', '螳臂當車', '以卵擊石', '緣木求魚', '刻舟求劍', '膠柱鼓瑟', '墨守成規', '因循守舊',
+        '抱殘守缺', '故步自封', '畫地自限', '作繭自縛', '自貽伊戚', '咎由自取', '飲鴆止渴', '揚湯止沸', '釜底抽薪', '拔本塞源',
+        '正本清源', '追本溯源', '探本窮源', '尋根究底', '刨根問底', '抽絲剝繭', '條分縷析', '絲絲入扣', '環環相扣', '相提並論',
+        '等量齊觀', '相形見絀', '望塵莫及', '望洋興嘆', '鞭長莫及', '愛莫能助', '力有未逮', '束手無策', '一籌莫展', '黔驢技窮',
+        '江郎才盡', '捕風捉影', '空穴來風', '無中生有', '道聽塗說', '以訛傳訛', '三人成虎', '眾口鑠金', '積毀銷骨', '人言可畏',
+        '蜚短流長', '流言蜚語', '指桑罵槐', '含沙射影', '明槍暗箭', '笑裡藏刀', '口蜜腹劍', '陽奉陰違', '表裡不一', '同床異夢',
+        '貌合神離', '分道揚鑣', '勞燕分飛', '各奔前程', '物換星移', '滄海桑田', '白雲蒼狗', '世態炎涼', '人情冷暖', '今非昔比',
+        '時過境遷', '物是人非', '不堪回首', '往事如煙', '過眼雲煙', '曇花一現', '瞬息萬變', '白駒過隙', '光陰似箭', '日月如梭',
+        '彈指之間', '轉瞬即逝', '刻不容緩', '迫在眉睫', '燃眉之急', '千鈞一髮', '危如累卵', '岌岌可危', '風雨飄搖', '內憂外患',
+        '撥雲見日', '否極泰來', '苦盡甘來', '撥亂反正', '革故鼎新'
+      ]
+    };
+
+    const GRADE_LABELS = {
+      elementary_mid: '國小中年級（三、四年級）',
+      elementary_high: '國小高年級（五、六年級）',
+      junior_high: '國中（七～九年級）',
+      high_school: '高中進階（學測成語運用）',
+      all: '國小到高中綜合隨機'
+    };
+
+    function getIdiomPool(gradeKey) {
+      const raw = gradeKey === 'all'
+        ? [
+            ...TAIWAN_IDIOM_BANK.elementary_mid,
+            ...TAIWAN_IDIOM_BANK.elementary_high,
+            ...TAIWAN_IDIOM_BANK.junior_high,
+            ...TAIWAN_IDIOM_BANK.high_school,
+          ]
+        : [...(TAIWAN_IDIOM_BANK[gradeKey] || TAIWAN_IDIOM_BANK.elementary_high)];
+      return [...new Set(raw)];
+    }
+
+    /**
+     * Global Application State
+     */
+    const state = {
+      inputMode: 'random',
+      lastTriggerMode: 'random',
+      recentIdioms: [],
+      imageDataUrl: null,
+      imageBase64: null,
+      imageMimeType: 'image/jpeg',
+      practiceData: null,
+      userAnswers: {},   // key: `${pIdx}-${bIdx}` -> idiom string
+      activeBlanks: {},  // key: pIdx -> currently focused blank index bIdx
+      isGenerating: false,
+      abortController: null,
+      loadingTimerId: null,
+      customApiKey: (() => {
+        try { return localStorage.getItem('math_gen_custom_api_key') || ''; } catch (_) { return ''; }
+      })(),
+      customModel: (() => {
+        try {
+          const saved = localStorage.getItem('math_gen_custom_model') || 'gemini-3-flash-preview';
+          return saved === 'gemini-2.5-flash-lite' ? 'gemini-3.5-flash-lite' : saved;
+        } catch (_) {
+          return 'gemini-3-flash-preview';
+        }
+      })(),
+    };
+
+    const apiKey = "";
+    const GEMINI_MODEL = "gemini-3-flash-preview";
+    const FALLBACK_MODELS = ["gemini-3-flash-preview", "gemini-3.5-flash-lite", "gemini-2.5-flash"];
+
+    // ==================== DOM References ====================
+    const tabRandomBtn = document.getElementById('tabRandomBtn');
+    const tabImageBtn = document.getElementById('tabImageBtn');
+    const tabTextBtn = document.getElementById('tabTextBtn');
+    const randomInputPanel = document.getElementById('randomInputPanel');
+    const imageInputPanel = document.getElementById('imageInputPanel');
+    const textInputPanel = document.getElementById('textInputPanel');
+
+    const randomGradeSelect = document.getElementById('randomGradeSelect');
+    const randomPassageCountSelect = document.getElementById('randomPassageCountSelect');
+    const randomBlanksSelect = document.getElementById('randomBlanksSelect');
+    const unlimitedAiCheckbox = document.getElementById('unlimitedAiCheckbox');
+    const generateFromRandomBtn = document.getElementById('generateFromRandomBtn');
+    const bankCountHint = document.getElementById('bankCountHint');
+
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+    const imageStrategySelect = document.getElementById('imageStrategySelect');
+    const imageCountSelect = document.getElementById('imageCountSelect');
+
+    const manualTopicInput = document.getElementById('manualTopicInput');
+    const textGradeSelect = document.getElementById('textGradeSelect');
+    const textCountSelect = document.getElementById('textCountSelect');
+    const generateFromTextBtn = document.getElementById('generateFromTextBtn');
+
+    const uploadSection = document.getElementById('uploadSection');
+    const loadingSection = document.getElementById('loadingSection');
+    const practiceSection = document.getElementById('practiceSection');
+    const loadingPreviewWrap = document.getElementById('loadingPreviewWrap');
+    const loadingPreviewImg = document.getElementById('loadingPreviewImg');
+    const loadingStatusText = document.getElementById('loadingStatusText');
+    const loadingTimerText = document.getElementById('loadingTimerText');
+    const cancelGenerateBtn = document.getElementById('cancelGenerateBtn');
+
+    const errorBanner = document.getElementById('errorBanner');
+    const errorBannerDetail = document.getElementById('errorBannerDetail');
+    const errorBannerHint = document.getElementById('errorBannerHint');
+    const errorOpenApiBtn = document.getElementById('errorOpenApiBtn');
+    const retryLastBtn = document.getElementById('retryLastBtn');
+
+    const apiSettingsModal = document.getElementById('apiSettingsModal');
+    const customApiKeyInput = document.getElementById('customApiKeyInput');
+    const customModelSelect = document.getElementById('customModelSelect');
+
+    const toggleOriginalBtn = document.getElementById('toggleOriginalBtn');
+    const originalImagePanel = document.getElementById('originalImagePanel');
+    const originalPreviewImg = document.getElementById('originalPreviewImg');
+    const originalSummaryText = document.getElementById('originalSummaryText');
+    const conceptTitle = document.getElementById('conceptTitle');
+    const questionCountBadge = document.getElementById('questionCountBadge');
+    const passagesContainer = document.getElementById('passagesContainer');
+    const answeredCountText = document.getElementById('answeredCountText');
+    const totalBlanksText = document.getElementById('totalBlanksText');
+    const scoreBadge = document.getElementById('scoreBadge');
+    const resetAllBtn = document.getElementById('resetAllBtn');
+
+    const worksheetModal = document.getElementById('worksheetModal');
+    const wsConceptTitle = document.getElementById('wsConceptTitle');
+    const wsPassagesList = document.getElementById('wsPassagesList');
+    const wsAnswerKeySection = document.getElementById('wsAnswerKeySection');
+    const wsAnswerKeyList = document.getElementById('wsAnswerKeyList');
+    const toggleWorksheetAnswers = document.getElementById('toggleWorksheetAnswers');
+
+    // ==================== Utility Functions ====================
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        info: 'bg-slate-900 text-white',
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        warning: 'bg-amber-600 text-white',
+      };
+      const toast = document.createElement('div');
+      toast.className = `${colors[type] || colors.info} px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-medium pointer-events-auto transition-all duration-300 opacity-0 translate-y-2`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('opacity-0', 'translate-y-2');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3600);
+    }
+
+    function escapeHtml(text) {
+      if (!text) return '';
+      return String(text)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    /**
+     * Draw non-repeating groups of idioms (blanksPerPassage + 1 distractor per passage)
+     */
+    function pickRandomIdiomGroups(gradeKey, passageCount, blanksPerPassage) {
+      const perGroup = blanksPerPassage + 1;
+      const totalNeeded = passageCount * perGroup;
+      const fullPool = getIdiomPool(gradeKey);
+
+      let avail = fullPool.filter((w) => !state.recentIdioms.includes(w));
+      if (avail.length < totalNeeded) {
+        state.recentIdioms = [];
+        avail = [...fullPool];
+      }
+
+      const shuffled = shuffleArray(avail);
+      const picked = shuffled.slice(0, totalNeeded);
+      state.recentIdioms.push(...picked);
+      if (state.recentIdioms.length > 300) {
+        state.recentIdioms = state.recentIdioms.slice(-300);
+      }
+
+      const groups = [];
+      for (let i = 0; i < passageCount; i++) {
+        groups.push(picked.slice(i * perGroup, (i + 1) * perGroup));
+      }
+      return groups;
+    }
+
+    // ==================== Tab & Badge Events ====================
+
+    function updateBankBadge() {
+      if (unlimitedAiCheckbox.checked) {
+        bankCountHint.textContent = '✨ AI 無限新成語模式';
+        return;
+      }
+      const poolLen = getIdiomPool(randomGradeSelect.value).length;
+      bankCountHint.textContent = `此範圍收錄 ${poolLen} 個精選成語`;
+    }
+    updateBankBadge();
+    randomGradeSelect.addEventListener('change', updateBankBadge);
+    unlimitedAiCheckbox.addEventListener('change', updateBankBadge);
+
+    function switchInputMode(mode) {
+      state.inputMode = mode;
+      const activeCls = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white text-emerald-700 shadow-sm transition-all';
+      const inactiveCls = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition-all';
+
+      tabRandomBtn.className = mode === 'random' ? activeCls : inactiveCls;
+      tabImageBtn.className = mode === 'image' ? activeCls : inactiveCls;
+      tabTextBtn.className = mode === 'text' ? activeCls : inactiveCls;
+
+      randomInputPanel.classList.toggle('hidden', mode !== 'random');
+      imageInputPanel.classList.toggle('hidden', mode !== 'image');
+      textInputPanel.classList.toggle('hidden', mode !== 'text');
+
+      if (mode === 'text') manualTopicInput.focus();
+    }
+
+    tabRandomBtn.addEventListener('click', () => switchInputMode('random'));
+    tabImageBtn.addEventListener('click', () => switchInputMode('image'));
+    tabTextBtn.addEventListener('click', () => switchInputMode('text'));
+
+    document.querySelectorAll('.sample-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        manualTopicInput.value = chip.dataset.sample || '';
+        manualTopicInput.focus();
+      });
+    });
+
+    // ==================== Image Processing ====================
+
+    function handleImageFile(file) {
+      if (!file || !file.type.startsWith('image/')) {
+        showToast('請上傳或貼上圖片檔案（PNG、JPG、WebP）', 'warning');
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const dataUrl = e.target.result;
+        const img = new Image();
+        img.onload = () => {
+          state.imageDataUrl = dataUrl;
+          const MAX_DIM = 1024;
+          let targetW = img.naturalWidth;
+          let targetH = img.naturalHeight;
+          if (targetW > MAX_DIM || targetH > MAX_DIM) {
+            const ratio = Math.min(MAX_DIM / targetW, MAX_DIM / targetH);
+            targetW = Math.round(targetW * ratio);
+            targetH = Math.round(targetH * ratio);
+          }
+
+          const canvas = document.createElement('canvas');
+          canvas.width = targetW;
+          canvas.height = targetH;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, targetW, targetH);
+          ctx.drawImage(img, 0, 0, targetW, targetH);
+
+          const processedDataUrl = canvas.toDataURL('image/jpeg', 0.88);
+          state.imageMimeType = 'image/jpeg';
+          state.imageBase64 = processedDataUrl.split(',')[1];
+
+          generateQuestions('image');
+        };
+        img.onerror = () => showToast('無法讀取這張圖片，請重新截圖再試一次', 'error');
+        img.src = dataUrl;
+      };
+      reader.onerror = () => showToast('讀取檔案失敗，請再試一次', 'error');
+      reader.readAsDataURL(file);
+    }
+
+    // ==================== Gemini API Calls ====================
+
+    async function fetchWithRetry(url, options, maxRetries = 1, timeoutMs = 95000) {
+      let delay = 1000;
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        const timeoutCtrl = new AbortController();
+        const userSignal = state.abortController?.signal;
+        const onUserAbort = () => timeoutCtrl.abort('user-cancel');
+
+        if (userSignal?.aborted) {
+          const cancelErr = new Error('已取消生成');
+          cancelErr.isUserCancel = true;
+          throw cancelErr;
+        }
+        userSignal?.addEventListener('abort', onUserAbort, { once: true });
+
+        const timer = setTimeout(() => timeoutCtrl.abort('timeout'), timeoutMs);
+
+        try {
+          const response = await fetch(url, { ...options, signal: timeoutCtrl.signal });
+          clearTimeout(timer);
+          userSignal?.removeEventListener('abort', onUserAbort);
+
+          if (response.ok) return await response.json();
+
+          const errBody = await response.text();
+          const isDailyQuota = response.status === 429 && /quota|per day|exceeded|limit/i.test(errBody);
+
+          if (((response.status === 429 && !isDailyQuota) || response.status >= 500) && attempt < maxRetries) {
+            loadingStatusText.textContent = `伺服器忙碌中，正在進行第 ${attempt + 1} 次重試...`;
+            await new Promise((res) => setTimeout(res, delay));
+            delay *= 2;
+            continue;
+          }
+
+          let shortMsg = errBody;
+          try {
+            const errJson = JSON.parse(errBody);
+            shortMsg = errJson?.error?.message || errBody;
+          } catch (_) {}
+
+          const fatalErr = new Error(`API 錯誤 (${response.status})：${shortMsg}`);
+          fatalErr.noRetry = true;
+          fatalErr.status = response.status;
+          fatalErr.isQuotaError = response.status === 429;
+          throw fatalErr;
+        } catch (err) {
+          clearTimeout(timer);
+          userSignal?.removeEventListener('abort', onUserAbort);
+
+          if (userSignal?.aborted || err.isUserCancel || timeoutCtrl.signal.reason === 'user-cancel') {
+            const cancelErr = new Error('已取消生成');
+            cancelErr.isUserCancel = true;
+            throw cancelErr;
+          }
+
+          if (timeoutCtrl.signal.reason === 'timeout') {
+            const timeoutErr = new Error('連線逾時（超過 95 秒未收到回應），請再試一次。');
+            timeoutErr.noRetry = true;
+            throw timeoutErr;
+          }
+
+          if (err.noRetry || attempt >= maxRetries) throw err;
+          loadingStatusText.textContent = `連線不穩定，正在進行第 ${attempt + 1} 次重試...`;
+          await new Promise((res) => setTimeout(res, delay));
+          delay *= 2;
+        }
+      }
+    }
+
+    function extractAndParseGeminiJson(result) {
+      const candidate = result?.candidates?.[0];
+      if (!candidate) {
+        const blockReason = result?.promptFeedback?.blockReason;
+        throw new Error(blockReason ? `請求被安全機制擋下 (${blockReason})` : '模型沒有回傳任何結果');
+      }
+
+      const parts = candidate.content?.parts || [];
+      const answerText = parts
+        .filter((p) => typeof p.text === 'string' && !p.thought)
+        .map((p) => p.text)
+        .join('')
+        .trim();
+
+      const fallbackText = parts.map((p) => p.text || '').join('').trim();
+      const rawText = answerText || fallbackText;
+
+      if (!rawText) {
+        throw new Error(`模型未回傳文字內容（結束原因：${candidate.finishReason || '未知'}）`);
+      }
+
+      const cleaned = rawText
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/i, '')
+        .trim();
+
+      try {
+        return JSON.parse(cleaned);
+      } catch (firstErr) {
+        const firstBrace = cleaned.indexOf('{');
+        const lastBrace = cleaned.lastIndexOf('}');
+        if (firstBrace !== -1 && lastBrace > firstBrace) {
+          return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+        }
+        throw new Error(`回傳格式無法解析為 JSON：${firstErr.message}`);
+      }
+    }
+
+    /**
+     * Generate Idiom Cloze Passages (5-choose-4 or 4-choose-3 with 1 distractor)
+     */
+    async function generateQuestions(triggerMode = 'random') {
+      if (state.isGenerating) return;
+      if (triggerMode === 'image' && !state.imageBase64) {
+        showToast('請先上傳或貼上題目截圖喔！', 'warning');
+        return;
+      }
+
+      state.isGenerating = true;
+      state.lastTriggerMode = triggerMode;
+      state.abortController = new AbortController();
+
+      errorBanner.classList.add('hidden');
+      uploadSection.classList.add('hidden');
+      practiceSection.classList.add('hidden');
+      loadingSection.classList.remove('hidden');
+
+      let taskDetail = '';
+      let targetBlanks = 4;
+
+      if (triggerMode === 'random') {
+        const gradeKey = randomGradeSelect.value || 'elementary_high';
+        const gradeLabel = GRADE_LABELS[gradeKey] || '國小高年級';
+        const passageCount = Number(randomPassageCountSelect.value) || 4;
+        targetBlanks = Number(randomBlanksSelect.value) || 4;
+        const isUnlimited = unlimitedAiCheckbox.checked;
+        loadingPreviewWrap.classList.add('hidden');
+
+        if (isUnlimited) {
+          loadingStatusText.textContent = `✨ AI 正在自由挑選成語並編寫 ${passageCount} 篇短文填空...`;
+          taskDetail = `適用階段：${gradeLabel}。請編寫恰好 ${passageCount} 篇主題各不相同的台灣生活化短文。每篇短文必須有恰好 ${targetBlanks} 個空格，並搭配 1 個不適合填入任何空格的干擾成語（每篇詞庫共 ${targetBlanks + 1} 個互不重複的標準成語）。`;
+        } else {
+          const groups = pickRandomIdiomGroups(gradeKey, passageCount, targetBlanks);
+          loadingStatusText.textContent = `🎲 已亂數抽出 ${passageCount} 組精選成語，正在編寫連貫短文...`;
+          const groupLines = groups.map((g, i) => `第 ${i + 1} 篇候選成語（請任選 ${targetBlanks} 個作為答案、剩餘 1 個作為干擾詞）：${g.join('、')}`).join('\n');
+          taskDetail = `適用階段：${gradeLabel}。系統已抽出以下 ${passageCount} 組候選成語，請【嚴格使用各組提供的 ${targetBlanks + 1} 個成語】分別編寫 1 篇自然連貫的台灣生活化短文（每篇恰好 ${targetBlanks} 格答案＋1 個干擾詞）：\n${groupLines}`;
+        }
+      } else if (triggerMode === 'image') {
+        const strategy = imageStrategySelect.value;
+        const passageCount = Number(imageCountSelect.value) || 4;
+        targetBlanks = 4;
+        loadingPreviewWrap.classList.remove('hidden');
+        loadingPreviewImg.src = state.imageDataUrl;
+        loadingStatusText.textContent = '正在辨識截圖中的成語與題型，編寫全新短文填空...';
+
+        taskDetail = strategy === 'same_idioms'
+          ? `請辨識截圖中出現的成語詞庫與年級程度，優先沿用原圖中的成語（若篇數不足可補充同程度新成語），但【所有短文情境都必須全新編寫，絕不可照抄原圖句子】。共生成恰好 ${passageCount} 篇短文，每篇 4 格填空＋1 個干擾成語（共 5 選 4）。`
+          : `請辨識截圖的題型（5 選 4 成語短文填空）與年級程度，改用【全新、同程度且不與原圖重複的成語】編寫恰好 ${passageCount} 篇連貫的生活化短文，每篇 4 格填空＋1 個干擾成語（共 5 選 4）。`;
+      } else {
+        const rawInput = manualTopicInput.value.trim();
+        const grade = textGradeSelect.value;
+        const passageCount = Number(textCountSelect.value) || 4;
+        targetBlanks = 4;
+        loadingPreviewWrap.classList.add('hidden');
+        loadingStatusText.textContent = '正在依照指定成語／主題編寫連貫短文填空...';
+
+        taskDetail = rawInput
+          ? `適用階段：${grade}。請依據老師指定的成語或主題：「${rawInput}」，編寫恰好 ${passageCount} 篇成語短文選詞填空，每篇恰好 4 格填空＋1 個干擾成語（共 5 選 4，若指定成語不足請自動補充適合的成語）。`
+          : `適用階段：${grade}。請挑選適合此階段的常用成語，編寫恰好 ${passageCount} 篇生活化短文選詞填空，每篇恰好 4 格填空＋1 個干擾成語（共 5 選 4）。`;
+      }
+
+      let elapsedSec = 0;
+      loadingTimerText.textContent = '已等待 0 秒';
+      if (state.loadingTimerId) clearInterval(state.loadingTimerId);
+      state.loadingTimerId = setInterval(() => {
+        elapsedSec++;
+        loadingTimerText.textContent = `已等待 ${elapsedSec} 秒`;
+        if (elapsedSec === 5) {
+          loadingStatusText.textContent = 'Gemini 正在核對每格答案是否唯一、干擾詞是否確實不適用...';
+        }
+      }, 1000);
+
+      const systemPrompt = `你是專業且嚴謹的台灣國小／國中／高中國語文命題老師，擅長設計「成語短文選詞填空（五選四，含 1 個干擾詞）」的國語習作與考卷題目。
+
+【嚴格命題與結構規範】
+1. 全程使用繁體中文與台灣生活用語（如：社區繪畫班、音樂廳、個人畫展、上臺分享、琴藝競賽、校外教學等），不使用簡體字或 Markdown 粗體符號（不要寫 **成語**）。
+2. 【短文結構與唯一答案鐵律】：
+   - 每篇短文長度約 65～100 字，文意連貫自然，就像課本習作的小段落。
+   - 每篇必須有恰好 ${targetBlanks} 個空格（answers 陣列長度為 ${targetBlanks}）以及 1 個干擾成語（distractor，**絕不可**填進任何一格也通順，必須與各格語境有明顯區隔）。
+   - **鐵律**：passageParts 陣列的長度必須**嚴格等於 answers.length + 1**！例如有 4 個空格時，passageParts 必須剛好有 5 個字串，依序夾住第 1～4 格（拼接方式為：passageParts[0] + （answers[0]） + passageParts[1] + （answers[1]） + ... + passageParts[4]）。
+   - **禁止在 passageParts 文字裡自己寫括號「（）」、「( )」或底線「____」**，系統會自動在每兩個 passageParts 之間插入填空括號！
+   - 每個空格前後的語境線索必須明確，確保 4 個答案之間無法互換，且干擾詞無法替代任何一格。
+3. 【成語解析】：
+   - idiomNotes 請列出該篇全部 ${targetBlanks + 1} 個成語（含干擾詞）的簡明釋義（每詞限 15～25 字），並標註該詞是否為干擾詞，方便學生訂正學習。
+   - explanation 用 2～3 句簡要說明本篇各格的語境線索與為何不選干擾詞。
+4. ${taskDetail}`;
+
+      const userPrompt =
+        triggerMode === 'image'
+          ? '請解析這張國語成語短文填空截圖的題型與程度，嚴格按照 passageParts（長度為空格數+1）與 answers + distractor 的結構，生成全新類似練習題。'
+          : '請嚴格按照 passageParts（長度為空格數+1）與 answers + distractor 的結構，生成連貫且答案唯一的成語短文選詞填空題。';
+
+      const buildPayload = (modelName) => {
+        const genConfig = {
+          maxOutputTokens: 14336,
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'OBJECT',
+            properties: {
+              title: {
+                type: 'STRING',
+                description: '練習卷標題，例如「成語短文選詞填空（國小高年級）」',
+              },
+              gradeLevel: {
+                type: 'STRING',
+                description: '適用年級程度',
+              },
+              originalSummary: {
+                type: 'STRING',
+                description: '簡短說明本次出題依據或原圖辨識重點',
+              },
+              passages: {
+                type: 'ARRAY',
+                items: {
+                  type: 'OBJECT',
+                  properties: {
+                    id: { type: 'INTEGER' },
+                    theme: {
+                      type: 'STRING',
+                      description: '本篇短文主題，例如「社區畫展」、「鋼琴競賽」',
+                    },
+                    answers: {
+                      type: 'ARRAY',
+                      items: { type: 'STRING' },
+                      description: '依短文出現順序排列的正確成語答案陣列（共 4 個或 3 個，互不重複）',
+                    },
+                    distractor: {
+                      type: 'STRING',
+                      description: '本篇詞庫中多出來的 1 個干擾成語（不可與 answers 重複，且不適合填入任何一格）',
+                    },
+                    passageParts: {
+                      type: 'ARRAY',
+                      items: { type: 'STRING' },
+                      description: '被空格切開的短文文字段落陣列，長度必須嚴格等於 answers.length + 1，且不可自帶括號或底線',
+                    },
+                    explanation: {
+                      type: 'STRING',
+                      description: '簡要說明各格語境判斷方式與為何不選干擾詞',
+                    },
+                    idiomNotes: {
+                      type: 'ARRAY',
+                      items: {
+                        type: 'OBJECT',
+                        properties: {
+                          idiom: { type: 'STRING' },
+                          meaning: { type: 'STRING' },
+                        },
+                        required: ['idiom', 'meaning'],
+                      },
+                      description: '本篇所有成語（含干擾詞）的簡明釋義列表',
+                    },
+                  },
+                  propertyOrdering: ['id', 'theme', 'answers', 'distractor', 'passageParts', 'explanation', 'idiomNotes'],
+                  required: ['id', 'theme', 'answers', 'distractor', 'passageParts', 'explanation', 'idiomNotes'],
+                },
+              },
+            },
+            required: ['title', 'gradeLevel', 'originalSummary', 'passages'],
+          },
+        };
+
+        if (modelName.startsWith('gemini-3') && !modelName.includes('lite')) {
+          genConfig.thinkingConfig = { thinkingLevel: 'medium' };
+        }
+
+        const userParts = [{ text: userPrompt }];
+        if (triggerMode === 'image' && state.imageBase64) {
+          userParts.push({
+            inlineData: {
+              mimeType: state.imageMimeType,
+              data: state.imageBase64,
+            },
+          });
+        }
+
+        return {
+          contents: [{ role: 'user', parts: userParts }],
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          generationConfig: genConfig,
+        };
+      };
+
+      try {
+        let result = null;
+        let usedModel = GEMINI_MODEL;
+
+        if (!state.customApiKey) {
+          const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+          result = await fetchWithRetry(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(buildPayload(GEMINI_MODEL)),
+          });
+        } else {
+          const modelQueue = [
+            state.customModel,
+            ...FALLBACK_MODELS.filter((m) => m !== state.customModel),
+          ];
+
+          let lastErr = null;
+          for (let i = 0; i < modelQueue.length; i++) {
+            const candidateModel = modelQueue[i];
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${candidateModel}:generateContent?key=${encodeURIComponent(state.customApiKey)}`;
+            try {
+              if (i > 0) {
+                loadingStatusText.textContent = `原模型今日免費額度已滿，自動切換備援模型 (${candidateModel}) 繼續生成...`;
+              }
+              result = await fetchWithRetry(apiUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(buildPayload(candidateModel)),
+              });
+              usedModel = candidateModel;
+              break;
+            } catch (err) {
+              lastErr = err;
+              if (err?.isUserCancel) throw err;
+              if ((err?.isQuotaError || err?.status === 404) && i < modelQueue.length - 1) {
+                continue;
+              }
+              throw err;
+            }
+          }
+          if (!result && lastErr) throw lastErr;
+        }
+
+        const parsed = extractAndParseGeminiJson(result);
+        if (!parsed.passages || !Array.isArray(parsed.passages) || parsed.passages.length === 0) {
+          throw new Error('模型未回傳有效的短文題組列表');
+        }
+
+        // Normalize each passage: clean stray brackets, ensure passageParts length === answers.length + 1, build shuffled wordBank
+        parsed.passages.forEach((p) => {
+          const cleanAnswers = (Array.isArray(p.answers) ? p.answers : []).map((a) => String(a || '').trim()).filter(Boolean);
+          const cleanDistractor = String(p.distractor || '').trim();
+          p.answers = cleanAnswers;
+          p.distractor = cleanDistractor;
+
+          let parts = (Array.isArray(p.passageParts) ? p.passageParts : []).map((s) =>
+            String(s || '').replace(/（[\s　]*）|\([\s　]*\)|_{2,}/g, '')
+          );
+          while (parts.length < cleanAnswers.length + 1) {
+            parts.push('');
+          }
+          if (parts.length > cleanAnswers.length + 1) {
+            const head = parts.slice(0, cleanAnswers.length);
+            const tail = parts.slice(cleanAnswers.length).join('');
+            parts = [...head, tail];
+          }
+          p.passageParts = parts;
+
+          const bankSet = [...new Set([...cleanAnswers, ...(cleanDistractor ? [cleanDistractor] : [])])];
+          p.wordBank = shuffleArray(bankSet);
+        });
+
+        state.practiceData = parsed;
+        state.userAnswers = {};
+        state.activeBlanks = {};
+        parsed.passages.forEach((_, pIdx) => {
+          state.activeBlanks[pIdx] = 0;
+        });
+
+        renderPracticeWorkspace(parsed, triggerMode === 'image');
+
+        const totalBlanks = parsed.passages.reduce((acc, p) => acc + p.answers.length, 0);
+        const modelHint = usedModel !== GEMINI_MODEL ? `（已自動切換備援模型 ${usedModel}）` : '';
+        showToast(`已成功生成 ${parsed.passages.length} 篇短文、共 ${totalBlanks} 格填空！${modelHint}`, 'success');
+      } catch (error) {
+        if (error?.isUserCancel) {
+          loadingSection.classList.add('hidden');
+          uploadSection.classList.remove('hidden');
+          showToast('已取消生成', 'info');
+          return;
+        }
+        console.error('Generation error:', error);
+        loadingSection.classList.add('hidden');
+        uploadSection.classList.remove('hidden');
+        const msg = error?.message || '發生未知錯誤，請稍後再試。';
+        errorBannerDetail.textContent = msg;
+
+        if (msg.includes('429') || msg.toLowerCase().includes('quota')) {
+          errorBannerHint.textContent = '💡 提示：這組 Google AI Studio 免費 API Key 今日額度已用完。您可以點「填入 API Key」改用另一組金鑰，或待明日額度重置後繼續使用。';
+          errorBannerHint.classList.remove('hidden');
+          errorOpenApiBtn.classList.remove('hidden');
+        } else if (msg.includes('403') || msg.includes('401') || msg.toLowerCase().includes('permission')) {
+          errorBannerHint.textContent = '💡 提示：目前預覽環境的預設 API 權限被拒，請點右側「填入 API Key」輸入您的免費 Google AI Studio 金鑰後即可正常使用。';
+          errorBannerHint.classList.remove('hidden');
+          errorOpenApiBtn.classList.remove('hidden');
+        } else {
+          errorBannerHint.classList.add('hidden');
+          errorOpenApiBtn.classList.add('hidden');
+        }
+
+        errorBanner.classList.remove('hidden');
+        retryLastBtn.classList.remove('hidden');
+        showToast('生成發生錯誤，已顯示詳細原因', 'error');
+      } finally {
+        if (state.loadingTimerId) {
+          clearInterval(state.loadingTimerId);
+          state.loadingTimerId = null;
+        }
+        state.abortController = null;
+        state.isGenerating = false;
+      }
+    }
+
+    // ==================== Practice UI Rendering ====================
+
+    function renderPracticeWorkspace(data, hasOriginalImage) {
+      loadingSection.classList.add('hidden');
+      practiceSection.classList.remove('hidden');
+      resetAllBtn.classList.remove('hidden');
+      resetAllBtn.classList.add('inline-flex');
+
+      if (hasOriginalImage && state.imageDataUrl) {
+        toggleOriginalBtn.classList.remove('hidden');
+        originalPreviewImg.src = state.imageDataUrl;
+        originalSummaryText.textContent = data.originalSummary || '';
+      } else {
+        toggleOriginalBtn.classList.add('hidden');
+        originalImagePanel.classList.add('hidden');
+      }
+
+      const totalBlanks = data.passages.reduce((sum, p) => sum + p.answers.length, 0);
+      conceptTitle.textContent = data.title || '成語短文選詞填空';
+      const gradeTag = data.gradeLevel ? `・${data.gradeLevel}` : '';
+      questionCountBadge.textContent = `${data.passages.length} 篇短文 / 共 ${totalBlanks} 格${gradeTag}`;
+
+      totalBlanksText.textContent = totalBlanks;
+      answeredCountText.textContent = '0';
+      scoreBadge.classList.add('hidden');
+
+      passagesContainer.innerHTML = '';
+
+      data.passages.forEach((p, pIdx) => {
+        const card = document.createElement('div');
+        card.id = `passage-card-${pIdx}`;
+        card.className = 'bg-white rounded-2xl shadow-sm border border-emerald-200/80 overflow-hidden';
+
+        // Word Bank Pills
+        const bankHtml = p.wordBank
+          .map((idiom, wIdx) => `
+            <button
+              type="button"
+              data-p-idx="${pIdx}"
+              data-idiom="${escapeHtml(idiom)}"
+              id="pill-${pIdx}-${wIdx}"
+              class="idiom-pill px-3.5 py-1.5 rounded-xl bg-white hover:bg-emerald-600 hover:text-white hover:border-emerald-600 text-slate-800 border-2 border-emerald-200 font-bold text-sm sm:text-base shadow-sm"
+            >
+              ${escapeHtml(idiom)}
+            </button>
+          `)
+          .join('');
+
+        // Inline Passage with Interactive Blanks
+        let passageHtml = '';
+        p.passageParts.forEach((part, idx) => {
+          passageHtml += `<span>${escapeHtml(part)}</span>`;
+          if (idx < p.answers.length) {
+            const isFirst = idx === 0;
+            passageHtml += `（<button type="button" id="blank-${pIdx}-${idx}" data-p-idx="${pIdx}" data-b-idx="${idx}" class="blank-slot ${isFirst ? 'blank-slot-active' : ''}" title="點此選取或清除第 ${idx + 1} 格"><span class="text-slate-300 font-normal text-sm">第 ${idx + 1} 格</span></button>）`;
+          }
+        });
+
+        card.innerHTML = `
+          <!-- Word Bank Header (matches gray/tinted box in attachment) -->
+          <div class="p-4 sm:p-5 bg-gradient-to-br from-emerald-50/80 via-slate-50/60 to-white border-b border-emerald-100">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div class="flex items-center gap-2">
+                <span class="w-7 h-7 rounded-lg bg-emerald-600 text-white font-bold text-sm flex items-center justify-center shadow-sm">
+                  ${pIdx + 1}
+                </span>
+                <span class="text-sm sm:text-base font-bold text-slate-800">${escapeHtml(p.theme || `短文練習 ${pIdx + 1}`)}</span>
+                <span class="text-xs text-slate-500">（${p.wordBank.length} 選 ${p.answers.length}）</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  data-clear-p="${pIdx}"
+                  class="clear-single-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 transition-colors"
+                >
+                  清除本篇
+                </button>
+                <button
+                  type="button"
+                  data-check-p="${pIdx}"
+                  class="check-single-btn px-3 py-1 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors"
+                >
+                  對本篇答案
+                </button>
+              </div>
+            </div>
+
+            <div id="word-bank-${pIdx}" class="flex flex-wrap items-center gap-2">
+              ${bankHtml}
+            </div>
+          </div>
+
+          <!-- Passage Body -->
+          <div class="p-5 sm:p-6 space-y-4">
+            <div class="text-slate-900 text-lg sm:text-xl leading-loose tracking-wide font-medium">
+              ${passageHtml}
+            </div>
+
+            <div id="feedback-box-${pIdx}" class="hidden rounded-xl px-4 py-3 text-xs sm:text-sm space-y-2"></div>
+          </div>
+        `;
+
+        passagesContainer.appendChild(card);
+      });
+
+      bindPracticeEvents();
+    }
+
+    // ==================== Interactive Filling & Grading ====================
+
+    function refreshPassageVisuals(pIdx) {
+      const p = state.practiceData?.passages?.[pIdx];
+      if (!p) return;
+
+      const usedIdioms = new Set();
+      for (let bIdx = 0; bIdx < p.answers.length; bIdx++) {
+        const val = state.userAnswers[`${pIdx}-${bIdx}`];
+        if (val) usedIdioms.add(val);
+
+        const blankEl = document.getElementById(`blank-${pIdx}-${bIdx}`);
+        if (!blankEl) continue;
+
+        blankEl.classList.remove('blank-slot-active', 'blank-slot-correct', 'blank-slot-wrong');
+        if (state.activeBlanks[pIdx] === bIdx) {
+          blankEl.classList.add('blank-slot-active');
+        }
+
+        if (val) {
+          blankEl.innerHTML = escapeHtml(val);
+        } else {
+          blankEl.innerHTML = `<span class="text-slate-300 font-normal text-sm">第 ${bIdx + 1} 格</span>`;
+        }
+      }
+
+      // Dim used idioms in this passage's word bank
+      const bankWrap = document.getElementById(`word-bank-${pIdx}`);
+      if (bankWrap) {
+        bankWrap.querySelectorAll('.idiom-pill').forEach((pill) => {
+          const idiom = pill.dataset.idiom;
+          pill.classList.toggle('idiom-pill-used', usedIdioms.has(idiom));
+        });
+      }
+
+      // Hide stale feedback if edited
+      const fb = document.getElementById(`feedback-box-${pIdx}`);
+      if (fb && !fb.classList.contains('hidden')) {
+        fb.classList.add('hidden');
+      }
+
+      updateAnsweredCount();
+    }
+
+    function bindPracticeEvents() {
+      // Clicking a blank slot: focus it; if already focused & filled, clear it
+      document.querySelectorAll('.blank-slot').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const pIdx = Number(btn.dataset.pIdx);
+          const bIdx = Number(btn.dataset.bIdx);
+          const key = `${pIdx}-${bIdx}`;
+
+          if (state.userAnswers[key]) {
+            // Clicking a filled blank clears it and keeps it active for immediate replacement
+            delete state.userAnswers[key];
+            state.activeBlanks[pIdx] = bIdx;
+          } else {
+            state.activeBlanks[pIdx] = bIdx;
+          }
+          refreshPassageVisuals(pIdx);
+        });
+      });
+
+      // Clicking an idiom pill in the word bank
+      document.querySelectorAll('.idiom-pill').forEach((pill) => {
+        pill.addEventListener('click', () => {
+          const pIdx = Number(pill.dataset.pIdx);
+          const idiom = pill.dataset.idiom;
+          const p = state.practiceData?.passages?.[pIdx];
+          if (!p) return;
+
+          // Determine target blank (currently active blank, or first empty blank)
+          let targetIdx = state.activeBlanks[pIdx];
+          if (targetIdx === undefined || targetIdx < 0 || targetIdx >= p.answers.length) {
+            targetIdx = 0;
+          }
+
+          // If this idiom is already placed in another blank of the same passage, remove it from the old blank first
+          for (let i = 0; i < p.answers.length; i++) {
+            if (state.userAnswers[`${pIdx}-${i}`] === idiom) {
+              delete state.userAnswers[`${pIdx}-${i}`];
+            }
+          }
+
+          // Place into target blank
+          state.userAnswers[`${pIdx}-${targetIdx}`] = idiom;
+
+          // Auto-advance activeBlank to the next empty blank in this passage
+          let nextEmpty = -1;
+          for (let offset = 1; offset <= p.answers.length; offset++) {
+            const candidate = (targetIdx + offset) % p.answers.length;
+            if (!state.userAnswers[`${pIdx}-${candidate}`]) {
+              nextEmpty = candidate;
+              break;
+            }
+          }
+          state.activeBlanks[pIdx] = nextEmpty !== -1 ? nextEmpty : targetIdx;
+
+          refreshPassageVisuals(pIdx);
+        });
+      });
+
+      // Clear single passage
+      document.querySelectorAll('.clear-single-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const pIdx = Number(btn.dataset.clearP);
+          const p = state.practiceData?.passages?.[pIdx];
+          if (!p) return;
+          for (let i = 0; i < p.answers.length; i++) {
+            delete state.userAnswers[`${pIdx}-${i}`];
+          }
+          state.activeBlanks[pIdx] = 0;
+          refreshPassageVisuals(pIdx);
+        });
+      });
+
+      // Check single passage
+      document.querySelectorAll('.check-single-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const pIdx = Number(btn.dataset.checkP);
+          checkSinglePassage(pIdx);
+        });
+      });
+    }
+
+    function updateAnsweredCount() {
+      answeredCountText.textContent = Object.keys(state.userAnswers).length;
+    }
+
+    function checkSinglePassage(pIdx) {
+      const p = state.practiceData?.passages?.[pIdx];
+      if (!p) return { correct: 0, total: 0 };
+
+      let correct = 0;
+      const total = p.answers.length;
+
+      for (let bIdx = 0; bIdx < total; bIdx++) {
+        const key = `${pIdx}-${bIdx}`;
+        const userVal = state.userAnswers[key] || '';
+        const expected = p.answers[bIdx];
+        const isRight = userVal === expected;
+        if (isRight) correct++;
+
+        const blankEl = document.getElementById(`blank-${pIdx}-${bIdx}`);
+        if (blankEl) {
+          blankEl.classList.remove('blank-slot-active', 'blank-slot-correct', 'blank-slot-wrong');
+          blankEl.classList.add(isRight ? 'blank-slot-correct' : 'blank-slot-wrong');
+        }
+      }
+
+      const fb = document.getElementById(`feedback-box-${pIdx}`);
+      fb.classList.remove(
+        'hidden',
+        'bg-emerald-50', 'border-emerald-200', 'text-emerald-900',
+        'bg-rose-50', 'border-rose-200', 'text-rose-900'
+      );
+
+      const allRight = correct === total;
+      fb.classList.add(
+        allRight ? 'bg-emerald-50' : 'bg-rose-50',
+        'border',
+        allRight ? 'border-emerald-200' : 'border-rose-200',
+        allRight ? 'text-emerald-900' : 'text-rose-900'
+      );
+
+      const answerOrderStr = p.answers.map((a, i) => `(${i + 1}) ${a}`).join('、');
+      const notesHtml = (p.idiomNotes || [])
+        .map((n) => {
+          const isDist = n.idiom === p.distractor;
+          const tag = isDist ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 text-[11px] font-semibold">干擾詞</span>' : '';
+          return `<div><strong class="text-slate-900">${escapeHtml(n.idiom)}</strong>${tag}：${escapeHtml(n.meaning)}</div>`;
+        })
+        .join('');
+
+      fb.innerHTML = `
+        <div class="font-bold flex flex-wrap items-center gap-2 ${allRight ? 'text-emerald-700' : 'text-rose-700'}">
+          <span>${allRight ? '✅ 全對！太棒了！' : `📝 本篇答對 ${correct} / ${total} 格`}</span>
+          <span class="px-2 py-0.5 rounded-md bg-white/80 border ${allRight ? 'border-emerald-200 text-emerald-800' : 'border-rose-200 text-rose-800'} text-xs font-semibold">
+            正解：${escapeHtml(answerOrderStr)}
+          </span>
+        </div>
+        <div class="text-slate-700 leading-relaxed pt-1 border-t ${allRight ? 'border-emerald-200/60' : 'border-rose-200/60'}">
+          <span class="font-semibold">解析：</span>${escapeHtml(p.explanation)}
+        </div>
+        ${notesHtml ? `<div class="pt-1.5 border-t ${allRight ? 'border-emerald-200/60' : 'border-rose-200/60'} text-xs text-slate-700 space-y-0.5">${notesHtml}</div>` : ''}
+      `;
+
+      return { correct, total };
+    }
+
+    function checkAllPassages() {
+      if (!state.practiceData?.passages) return;
+      let totalCorrect = 0;
+      let totalBlanks = 0;
+
+      state.practiceData.passages.forEach((_, pIdx) => {
+        const res = checkSinglePassage(pIdx);
+        totalCorrect += res.correct;
+        totalBlanks += res.total;
+      });
+
+      const pct = totalBlanks > 0 ? Math.round((totalCorrect / totalBlanks) * 100) : 0;
+      scoreBadge.textContent = `得分：${totalCorrect} / ${totalBlanks} 格 (${pct}%)`;
+      scoreBadge.classList.remove('hidden');
+
+      if (totalCorrect === totalBlanks && totalBlanks > 0) {
+        showToast(`太厲害了！全部 ${totalBlanks} 格成語都填對了！`, 'success');
+      } else {
+        showToast(`批改完成：答對 ${totalCorrect} / ${totalBlanks} 格，可參考下方成語釋義訂正喔！`, 'info');
+      }
+    }
+
+    // ==================== Ink-Saving PDF Worksheet Modal ====================
+
+    function openWorksheetModal() {
+      const data = state.practiceData;
+      if (!data || !data.passages) return;
+
+      wsConceptTitle.textContent = data.title || '國語「成語短文選詞填空」練習卷';
+      wsPassagesList.innerHTML = '';
+      wsAnswerKeyList.innerHTML = '';
+
+      data.passages.forEach((p, pIdx) => {
+        // Page 1: Clean word bank box + passage with wide parentheses for handwriting
+        const bankLine = p.wordBank.map((w) => escapeHtml(w)).join('　');
+        let blankedText = '';
+        p.passageParts.forEach((part, idx) => {
+          blankedText += escapeHtml(part);
+          if (idx < p.answers.length) {
+            blankedText += `<span class="ws-blank-wrap">（<span class="ws-blank-space">&nbsp;</span>）</span>`;
+          }
+        });
+
+        const pDiv = document.createElement('div');
+        pDiv.className = 'print-passage-item pb-4 border-b border-slate-200 last:border-b-0';
+        pDiv.innerHTML = `
+          <div class="mb-2.5">
+            <div class="ws-word-bank border border-slate-700 rounded-lg px-3 py-1.5 font-semibold text-slate-900 tracking-wide text-left">
+              <span class="font-bold mr-1.5">${pIdx + 1}.</span>${bankLine}
+            </div>
+          </div>
+          <div class="ws-passage-body text-slate-900 pl-1">
+            ${blankedText}
+          </div>
+        `;
+        wsPassagesList.appendChild(pDiv);
+
+        // Page 2: Answer key with filled-in underlined idioms + distractor note + explanation
+        let filledText = '';
+        p.passageParts.forEach((part, idx) => {
+          filledText += escapeHtml(part);
+          if (idx < p.answers.length) {
+            filledText += `（<span class="ans-filled-idiom">${escapeHtml(p.answers[idx])}</span>）`;
+          }
+        });
+
+        const distNote = p.distractor ? `｜干擾詞：${escapeHtml(p.distractor)}` : '';
+        const aDiv = document.createElement('div');
+        aDiv.className = 'print-passage-item pb-3 border-b border-slate-100 last:border-b-0 space-y-1';
+        aDiv.innerHTML = `
+          <div><span class="font-bold mr-1">${pIdx + 1}.</span>${filledText}</div>
+          <div class="text-slate-700 text-sm">【解答順序】${escapeHtml(p.answers.join('、'))}${distNote}</div>
+          <div class="text-slate-700 text-sm">【解析】${escapeHtml(p.explanation)}</div>
+        `;
+        wsAnswerKeyList.appendChild(aDiv);
+      });
+
+      wsAnswerKeySection.classList.toggle('hidden', !toggleWorksheetAnswers.checked);
+      worksheetModal.classList.remove('hidden');
+    }
+
+    document.getElementById('openWorksheetBtn').addEventListener('click', openWorksheetModal);
+    document.getElementById('bottomWorksheetBtn').addEventListener('click', openWorksheetModal);
+    document.getElementById('closeWorksheetModalBtn').addEventListener('click', () => {
+      worksheetModal.classList.add('hidden');
+    });
+
+    toggleWorksheetAnswers.addEventListener('change', () => {
+      wsAnswerKeySection.classList.toggle('hidden', !toggleWorksheetAnswers.checked);
+    });
+
+    document.getElementById('triggerPrintPdfBtn').addEventListener('click', () => {
+      try {
+        window.print();
+      } catch (err) {
+        showToast('瀏覽器限制列印，您可以直接截圖下方白色考卷區域喔！', 'warning');
+      }
+    });
+
+    // ==================== Drag, Drop, File Select & Paste Events ====================
+
+    dropZone.addEventListener('click', (e) => {
+      if (e.target.closest('#pasteClipboardBtn')) return;
+      fileInput.click();
+    });
+    dropZone.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        fileInput.click();
+      }
+    });
+
+    const pasteClipboardBtn = document.getElementById('pasteClipboardBtn');
+    if (pasteClipboardBtn) {
+      pasteClipboardBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (navigator.clipboard && typeof navigator.clipboard.read === 'function') {
+          try {
+            const clipItems = await navigator.clipboard.read();
+            for (const clipItem of clipItems) {
+              const imgType = clipItem.types.find((t) => t.startsWith('image/'));
+              if (imgType) {
+                const blob = await clipItem.getType(imgType);
+                const ext = imgType.split('/')[1] || 'png';
+                const file = new File([blob], `pasted-idiom.${ext}`, { type: imgType });
+                showToast('已從剪貼簿讀取截圖，開始生成類似題！', 'info');
+                handleImageFile(file);
+                return;
+              }
+            }
+            showToast('剪貼簿裡目前沒有圖片喔，請先截圖再貼上', 'warning');
+            return;
+          } catch (_) {
+            dropZone.focus();
+            showToast('已聚焦上傳區，請直接按 Ctrl+V（Mac 按 ⌘V）貼上，或拖移／選取檔案', 'info');
+            return;
+          }
+        }
+        dropZone.focus();
+        showToast('請直接按 Ctrl+V（Mac 按 ⌘V）貼上截圖，或拖移／選取檔案', 'info');
+      });
+    }
+
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) {
+        handleImageFile(e.target.files[0]);
+        fileInput.value = '';
+      }
+    });
+
+    ['dragenter', 'dragover'].forEach((evtName) => {
+      dropZone.addEventListener(evtName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropZone.classList.add('dropzone-active');
+      });
+    });
+
+    ['dragleave', 'drop'].forEach((evtName) => {
+      dropZone.addEventListener(evtName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropZone.classList.remove('dropzone-active');
+      });
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+      const files = e.dataTransfer?.files;
+      if (files && files.length > 0) handleImageFile(files[0]);
+    });
+
+    window.addEventListener('dragover', (e) => e.preventDefault());
+    window.addEventListener('drop', (e) => {
+      e.preventDefault();
+      if (e.target.closest('#dropZone')) return;
+      const files = e.dataTransfer?.files;
+      if (files && files.length > 0 && files[0].type.startsWith('image/')) {
+        handleImageFile(files[0]);
+      }
+    });
+
+    document.addEventListener('paste', (e) => {
+      if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA')) {
+        const hasImg = Array.from(e.clipboardData?.items || []).some((it) => it.kind === 'file' && it.type.startsWith('image/'));
+        if (!hasImg) return;
+      }
+
+      const cb = e.clipboardData;
+      if (!cb) return;
+
+      if (cb.files && cb.files.length > 0) {
+        for (const file of cb.files) {
+          if (file.type.startsWith('image/')) {
+            e.preventDefault();
+            showToast('已偵測到剪貼簿截圖，開始解析題目！', 'info');
+            handleImageFile(file);
+            return;
+          }
+        }
+      }
+
+      const items = cb.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.kind === 'file' && item.type.startsWith('image/')) {
+          e.preventDefault();
+          const file = item.getAsFile();
+          if (file) {
+            showToast('已偵測到剪貼簿截圖，開始解析題目！', 'info');
+            handleImageFile(file);
+          }
+          return;
+        }
+      }
+    });
+
+    // ==================== Control Buttons ====================
+
+    generateFromRandomBtn.addEventListener('click', () => generateQuestions('random'));
+    generateFromTextBtn.addEventListener('click', () => generateQuestions('text'));
+    manualTopicInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        generateQuestions('text');
+      }
+    });
+
+    toggleOriginalBtn.addEventListener('click', () => originalImagePanel.classList.toggle('hidden'));
+    document.getElementById('regenerateBtn').addEventListener('click', () => generateQuestions(state.lastTriggerMode));
+    retryLastBtn.addEventListener('click', () => generateQuestions(state.lastTriggerMode));
+    cancelGenerateBtn.addEventListener('click', () => state.abortController?.abort('user-cancel'));
+
+    document.getElementById('checkAllBtn').addEventListener('click', checkAllPassages);
+    document.getElementById('bottomCheckAllBtn').addEventListener('click', checkAllPassages);
+
+    document.getElementById('clearAllAnswersBtn').addEventListener('click', () => {
+      if (!state.practiceData?.passages) return;
+      state.userAnswers = {};
+      state.practiceData.passages.forEach((_, pIdx) => {
+        state.activeBlanks[pIdx] = 0;
+        refreshPassageVisuals(pIdx);
+      });
+      scoreBadge.classList.add('hidden');
+    });
+
+    resetAllBtn.addEventListener('click', () => {
+      practiceSection.classList.add('hidden');
+      loadingSection.classList.add('hidden');
+      resetAllBtn.classList.add('hidden');
+      worksheetModal.classList.add('hidden');
+      uploadSection.classList.remove('hidden');
+      originalImagePanel.classList.add('hidden');
+    });
+
+    // ==================== API Key Settings Modal ====================
+    function openApiSettingsModal() {
+      customApiKeyInput.value = state.customApiKey || '';
+      customModelSelect.value = state.customModel || 'gemini-3-flash-preview';
+      apiSettingsModal.classList.remove('hidden');
+    }
+
+    document.getElementById('openApiSettingsBtn').addEventListener('click', openApiSettingsModal);
+    errorOpenApiBtn.addEventListener('click', openApiSettingsModal);
+    document.getElementById('closeApiModalBtn').addEventListener('click', () => apiSettingsModal.classList.add('hidden'));
+
+    document.getElementById('saveApiKeyBtn').addEventListener('click', () => {
+      const val = customApiKeyInput.value.trim();
+      const selectedModel = customModelSelect.value || 'gemini-3-flash-preview';
+      state.customApiKey = val;
+      state.customModel = selectedModel;
+      try {
+        if (val) {
+          localStorage.setItem('math_gen_custom_api_key', val);
+        } else {
+          localStorage.removeItem('math_gen_custom_api_key');
+        }
+        localStorage.setItem('math_gen_custom_model', selectedModel);
+      } catch (_) {}
+      apiSettingsModal.classList.add('hidden');
+      showToast(val ? `已儲存設定（優先模型：${selectedModel}）` : '已恢復使用預設連線', 'success');
+    });
+
+    document.getElementById('clearApiKeyBtn').addEventListener('click', () => {
+      state.customApiKey = '';
+      state.customModel = 'gemini-3-flash-preview';
+      customApiKeyInput.value = '';
+      customModelSelect.value = 'gemini-3-flash-preview';
+      try {
+        localStorage.removeItem('math_gen_custom_api_key');
+        localStorage.removeItem('math_gen_custom_model');
+      } catch (_) {}
+      apiSettingsModal.classList.add('hidden');
+      showToast('已清除金鑰並恢復預設連線', 'info');
+    });
+  </script>
+</body>
+</html>
