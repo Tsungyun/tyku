@@ -1545,6 +1545,42 @@
         function updateKeyboardUI() {
             if (activeQIndex === null || activeField === null) return;
             const q = currentQuestionsData[activeQIndex];
+            if (!q) return;
+
+            const labelEl = document.getElementById('kb-target-label');
+            const previewEl = document.getElementById('kb-preview');
+            const quickNumsEl = document.getElementById('kb-quick-nums');
+
+            if (labelEl) {
+                labelEl.textContent = `第 ${q.index} 題・${FIELD_LABELS[activeField]}`;
+            }
+            if (previewEl) {
+                previewEl.textContent = q.userInputs[activeField].trim() || '（尚未輸入）';
+            }
+            if (quickNumsEl) {
+                quickNumsEl.innerHTML = '';
+                // 題目原本的三個數字快選鈕
+                q.quickNums.forEach(num => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.textContent = num;
+                    btn.className = 'bg-blue-50 hover:bg-blue-100 active:scale-95 text-blue-800 border border-blue-200 font-bold text-xs px-2 py-0.5 rounded-md transition-transform';
+                    btn.onclick = () => kbInsert(String(num));
+                    quickNumsEl.appendChild(btn);
+                });
+
+                // 填寫「再算」時，額外提供「先算結果」快選鈕
+                if (activeField === 'step2' && !q.quickNums.includes(q.step1Ans)) {
+                    const midBtn = document.createElement('button');
+                    midBtn.type = 'button';
+                    midBtn.textContent = `${q.step1Ans} (先算)`;
+                    midBtn.className = 'bg-emerald-50 hover:bg-emerald-100 active:scale-95 text-emerald-800 border border-emerald-300 font-bold text-xs px-2 py-0.5 rounded-md transition-transform';
+                    midBtn.onclick = () => kbInsert(String(q.step1Ans));
+                    quickNumsEl.appendChild(midBtn);
+                }
+            }
+        }
+
         function clearQuestionStatusBadge(qIdx) {
             const statusEl = document.getElementById(`q-status-${qIdx}`);
             if (statusEl) {
@@ -1588,32 +1624,6 @@
             q.userInputs[activeField] = '';
             q.status[activeField] = null;
             clearQuestionStatusBadge(activeQIndex);
-            refreshSlotDisplay(activeQIndex, activeField);
-            updateKeyboardUI();
-        }
-
-        function kbBackspace() {
-            if (activeQIndex === null || activeField === null) return;
-            const q = currentQuestionsData[activeQIndex];
-            let str = q.userInputs[activeField];
-            if (!str) return;
-            // 若尾端是 " + " 這類帶空白的運算子，一次刪除整個運算子更順手
-            if (/\s[+\-×÷=]\s$/.test(str)) {
-                str = str.slice(0, -3);
-            } else {
-                str = str.slice(0, -1);
-            }
-            q.userInputs[activeField] = str;
-            q.status[activeField] = null;
-            refreshSlotDisplay(activeQIndex, activeField);
-            updateKeyboardUI();
-        }
-
-        function kbClear() {
-            if (activeQIndex === null || activeField === null) return;
-            const q = currentQuestionsData[activeQIndex];
-            q.userInputs[activeField] = '';
-            q.status[activeField] = null;
             refreshSlotDisplay(activeQIndex, activeField);
             updateKeyboardUI();
         }
@@ -1790,20 +1800,25 @@
             }
         }
 
-        // ================= 顯示 / 隱藏單題與全部網頁解答 =================
-        function toggleSingleAnswer(qIdx) {
-            const q = currentQuestionsData[qIdx];
-            if (!q) return;
-            q.showAnswer = !q.showAnswer;
+        function checkAllQuestions() {
+            let correctCount = 0;
+            currentQuestionsData.forEach((_, idx) => {
+                if (evaluateQuestion(idx)) {
+                    correctCount++;
+                }
+            });
 
-            const ansDiv = document.getElementById(`answer-${qIdx}`);
-            const ansBtn = document.getElementById(`ans-btn-${qIdx}`);
-            if (ansDiv) {
-                if (q.showAnswer) ansDiv.classList.add('show');
-                else ansDiv.classList.remove('show');
+            const total = currentQuestionsData.length;
+            const badge = document.getElementById('score-badge');
+            if (badge) {
+                badge.textContent = `答對題數：${correctCount} / ${total} 題`;
+                badge.classList.remove('hidden');
             }
-            if (ansBtn) {
-                ansBtn.textContent = q.showAnswer ? '隱藏解答' : '看解答';
+
+            if (correctCount === total) {
+                showToast(`太厲害了！全部 ${total} 題都完全正確！`, 'success');
+            } else {
+                showToast(`批改完成：答對 ${correctCount} / ${total} 題，紅色 ✗ 的算式可以再修改喔！`, 'info');
             }
         }
 
