@@ -1378,7 +1378,9 @@
                 quickNums: [...obj.nums],
                 // 學生作答狀態
                 userInputs: { step1: '', step2: '', combined: '' },
-                status: { step1: null, step2: null, combined: null }
+                status: { step1: null, step2: null, combined: null },
+                // 單題解答顯示狀態
+                showAnswer: allAnswersVisible
             };
         }
 
@@ -1456,7 +1458,14 @@
                             </div>
                         </div>
                         <div class="flex flex-col gap-1">
-                            <span class="text-xs font-medium text-gray-500">合併成一個算式：</span>
+                            <div class="flex items-center justify-between gap-1">
+                                <span class="text-xs font-medium text-gray-500">合併成一個算式：</span>
+                                <div class="flex items-center gap-1">
+                                    <span id="q-status-${qIdx}" class="text-[11px] font-bold"></span>
+                                    <button type="button" onclick="checkSingleQuestion(${qIdx})" class="bg-amber-50 hover:bg-amber-100 active:scale-95 text-amber-700 border border-amber-300 text-[11px] font-medium px-2 py-0.5 rounded transition-colors">對答案</button>
+                                    <button type="button" id="ans-btn-${qIdx}" onclick="toggleSingleAnswer(${qIdx})" class="bg-gray-100 hover:bg-gray-200 active:scale-95 text-gray-600 border border-gray-300 text-[11px] font-medium px-2 py-0.5 rounded transition-colors">${data.showAnswer ? '隱藏解答' : '看解答'}</button>
+                                </div>
+                            </div>
                             <div id="slot-${qIdx}-combined" onclick="openSlot(${qIdx}, 'combined')" class="eq-slot w-full">
                                 <span class="slot-text text-gray-400 text-xs">點此列出合併算式…</span>
                                 <span class="slot-icon text-xs font-bold"></span>
@@ -1480,7 +1489,7 @@
 
                 // 解答區塊 HTML（網頁顯示紅色系，PDF 解答卷自動轉白底黑字）
                 const answerHTML = `
-                    <div class="answer-content bg-red-50 rounded-lg p-2 mt-2 border border-red-200 text-red-900 text-xs leading-relaxed ${allAnswersVisible ? 'show' : ''}">
+                    <div id="answer-${qIdx}" class="answer-content bg-red-50 rounded-lg p-2 mt-2 border border-red-200 text-red-900 text-xs leading-relaxed ${data.showAnswer ? 'show' : ''}">
                         <div><span class="font-bold text-red-700">先算：</span>${data.step1Str}</div>
                         <div><span class="font-bold text-red-700">再算：</span>${data.step2Str}</div>
                         <div><span class="font-bold text-red-700">合併成一個算式：</span>${data.combinedStr}</div>
@@ -1536,40 +1545,11 @@
         function updateKeyboardUI() {
             if (activeQIndex === null || activeField === null) return;
             const q = currentQuestionsData[activeQIndex];
-            const val = q.userInputs[activeField] || '';
-
-            document.getElementById('kb-target-label').textContent = `第 ${q.index} 題・${FIELD_LABELS[activeField]}`;
-            document.getElementById('kb-preview').textContent = val || '(空白)';
-
-            // 產生「本題數字」快選按鈕
-            const quickBox = document.getElementById('kb-quick-nums');
-            quickBox.innerHTML = '';
-
-            // 題目原本的三個數字
-            q.quickNums.forEach(num => {
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.className = 'bg-blue-50 hover:bg-blue-100 active:scale-95 text-blue-800 border border-blue-200 font-bold text-xs px-2.5 py-1 rounded-full whitespace-nowrap';
-                btn.textContent = num;
-                btn.onclick = () => kbInsert(String(num));
-                quickBox.appendChild(btn);
-            });
-
-            // 若正在填「再算」，且學生已經在「先算」算出等號右邊的數字，自動提供快選按鈕！
-            if (activeField === 'step2') {
-                const step1Val = q.userInputs.step1 || '';
-                const eqParts = step1Val.split('=');
-                if (eqParts.length === 2) {
-                    const rhs = eqParts[1].trim();
-                    if (/^\d+$/.test(rhs)) {
-                        const btn = document.createElement('button');
-                        btn.type = 'button';
-                        btn.className = 'bg-teal-50 hover:bg-teal-100 active:scale-95 text-teal-800 border border-teal-300 font-bold text-xs px-2.5 py-1 rounded-full whitespace-nowrap';
-                        btn.textContent = `先算結果:${rhs}`;
-                        btn.onclick = () => kbInsert(rhs);
-                        quickBox.appendChild(btn);
-                    }
-                }
+        function clearQuestionStatusBadge(qIdx) {
+            const statusEl = document.getElementById(`q-status-${qIdx}`);
+            if (statusEl) {
+                statusEl.textContent = '';
+                statusEl.className = 'text-[11px] font-bold';
             }
         }
 
@@ -1579,6 +1559,35 @@
             q.userInputs[activeField] = (q.userInputs[activeField] + token).replace(/\s{2,}/g, ' ');
             // 編輯時先清除該格對錯樣式
             q.status[activeField] = null;
+            clearQuestionStatusBadge(activeQIndex);
+            refreshSlotDisplay(activeQIndex, activeField);
+            updateKeyboardUI();
+        }
+
+        function kbBackspace() {
+            if (activeQIndex === null || activeField === null) return;
+            const q = currentQuestionsData[activeQIndex];
+            let str = q.userInputs[activeField];
+            if (!str) return;
+            // 若尾端是 " + " 這類帶空白的運算子，一次刪除整個運算子更順手
+            if (/\s[+\-×÷=]\s$/.test(str)) {
+                str = str.slice(0, -3);
+            } else {
+                str = str.slice(0, -1);
+            }
+            q.userInputs[activeField] = str;
+            q.status[activeField] = null;
+            clearQuestionStatusBadge(activeQIndex);
+            refreshSlotDisplay(activeQIndex, activeField);
+            updateKeyboardUI();
+        }
+
+        function kbClear() {
+            if (activeQIndex === null || activeField === null) return;
+            const q = currentQuestionsData[activeQIndex];
+            q.userInputs[activeField] = '';
+            q.status[activeField] = null;
+            clearQuestionStatusBadge(activeQIndex);
             refreshSlotDisplay(activeQIndex, activeField);
             updateKeyboardUI();
         }
@@ -1754,7 +1763,21 @@
             q.status.combined = validateEquation(q.userInputs.combined, q.finalAns, combinedExpectedNums);
 
             FIELD_ORDER.forEach(f => refreshSlotDisplay(qIdx, f));
-            return q.status.step1 && q.status.step2 && q.status.combined;
+            const isAllRight = q.status.step1 && q.status.step2 && q.status.combined;
+
+            // 更新該題的小型對錯狀態標籤
+            const statusEl = document.getElementById(`q-status-${qIdx}`);
+            if (statusEl) {
+                if (isAllRight) {
+                    statusEl.textContent = '✓ 全對';
+                    statusEl.className = 'text-[11px] font-bold text-emerald-600';
+                } else {
+                    statusEl.textContent = '✗ 再檢查';
+                    statusEl.className = 'text-[11px] font-bold text-red-600';
+                }
+            }
+
+            return isAllRight;
         }
 
         function checkSingleQuestion(qIdx) {
@@ -1767,38 +1790,38 @@
             }
         }
 
-        function checkAllQuestions() {
-            let perfectCount = 0;
-            let correctSlots = 0;
-            const totalSlots = currentQuestionsData.length * 3;
+        // ================= 顯示 / 隱藏單題與全部網頁解答 =================
+        function toggleSingleAnswer(qIdx) {
+            const q = currentQuestionsData[qIdx];
+            if (!q) return;
+            q.showAnswer = !q.showAnswer;
 
-            currentQuestionsData.forEach((q, idx) => {
-                if (evaluateQuestion(idx)) perfectCount++;
-                if (q.status.step1) correctSlots++;
-                if (q.status.step2) correctSlots++;
-                if (q.status.combined) correctSlots++;
-            });
-
-            const badge = document.getElementById('score-badge');
-            badge.textContent = `批改結果：完整答對 ${perfectCount} / 8 題（算式正確 ${correctSlots} / ${totalSlots} 格）`;
-            badge.classList.remove('hidden');
-
-            if (perfectCount === 8) {
-                showToast('滿分！全部 8 題的先算、再算與合併算式都完全正確！', 'success');
-            } else {
-                showToast(`批改完成！共完整答對 ${perfectCount} 題，可點選紅色欄位修正。`, 'info');
+            const ansDiv = document.getElementById(`answer-${qIdx}`);
+            const ansBtn = document.getElementById(`ans-btn-${qIdx}`);
+            if (ansDiv) {
+                if (q.showAnswer) ansDiv.classList.add('show');
+                else ansDiv.classList.remove('show');
+            }
+            if (ansBtn) {
+                ansBtn.textContent = q.showAnswer ? '隱藏解答' : '看解答';
             }
         }
 
-        // ================= 顯示 / 隱藏網頁解答 =================
         function toggleAllAnswers() {
             allAnswersVisible = !allAnswersVisible;
-            const answerDivs = document.querySelectorAll('.answer-content');
             const toggleBtn = document.getElementById('toggle-ans-btn');
 
-            answerDivs.forEach(div => {
-                if (allAnswersVisible) div.classList.add('show');
-                else div.classList.remove('show');
+            currentQuestionsData.forEach((q, idx) => {
+                q.showAnswer = allAnswersVisible;
+                const ansDiv = document.getElementById(`answer-${idx}`);
+                const ansBtn = document.getElementById(`ans-btn-${idx}`);
+                if (ansDiv) {
+                    if (allAnswersVisible) ansDiv.classList.add('show');
+                    else ansDiv.classList.remove('show');
+                }
+                if (ansBtn) {
+                    ansBtn.textContent = allAnswersVisible ? '隱藏解答' : '看解答';
+                }
             });
 
             if (allAnswersVisible) {
@@ -1873,9 +1896,12 @@
             leftGrid.classList.remove('grid-cols-2');
             leftGrid.classList.add('grid-cols-1', 'md:grid-cols-2');
 
-            answerDivs.forEach(div => {
-                if (wasAnswersVisible) div.classList.add('show');
-                else div.classList.remove('show');
+            currentQuestionsData.forEach((q, idx) => {
+                const div = document.getElementById(`answer-${idx}`);
+                if (div) {
+                    if (q.showAnswer) div.classList.add('show');
+                    else div.classList.remove('show');
+                }
             });
 
             titleElements.forEach(el => {
