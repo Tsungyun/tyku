@@ -35,20 +35,15 @@
             }
         }
 
-        /* 題號圓形橘色徽章（呼應附件風格） */
-        .q-badge {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 1.35rem;
-            height: 1.35rem;
-            border-radius: 9999px;
-            background-color: #fdba74;
-            color: #9a3412;
+        /* 題號樣式：純數字，不使用圓圈 */
+        .q-num {
+            display: inline-block;
             font-weight: 700;
-            font-size: 0.8rem;
+            color: #111827;
+            font-size: 0.98rem;
+            line-height: 1.55;
             flex-shrink: 0;
-            margin-top: 2px;
+            min-width: 1.35rem;
         }
 
         /* 網頁預覽模式 */
@@ -121,10 +116,10 @@
             display: block;
         }
 
-        /* ================= 匯出 PDF 模式 (A4 直式單份 8 題，2 欄 × 4 列) ================= */
+        /* ================= 匯出 / 預覽 PDF 模式 (A4 直式單份 8 題，2 欄 × 4 列) ================= */
         .pdf-mode {
             width: 210mm !important;
-            height: 296mm !important; /* 避免剛好 297mm 觸發多出一頁空白 */
+            height: 296mm !important; /* 留 1mm 緩衝，確保不超出 A4 造成空白第二頁 */
             background: white !important;
             margin: 0 !important;
             position: relative;
@@ -133,12 +128,16 @@
             max-width: none !important;
             overflow: hidden;
         }
+        .pdf-mode * {
+            box-sizing: border-box;
+        }
         .pdf-mode .two-column-layout {
             display: flex !important;
             flex-direction: column !important;
             width: 100%;
             height: 100%;
-            padding: 10mm 12mm !important;
+            /* 縮小安全邊界，同時保留足夠列印餘白不超出 A4 */
+            padding: 5.5mm 6.5mm !important;
         }
         .pdf-mode .half-page {
             flex: 1;
@@ -154,43 +153,98 @@
             display: none !important;
         }
         .pdf-mode .pdf-only {
-            display: block !important;
+            display: flex !important;
         }
-        .pdf-mode .q-badge {
-            width: 1.25rem;
-            height: 1.25rem;
-            font-size: 0.78rem;
-            background-color: #e5e7eb !important;
-            color: #111827 !important;
-            border: 1px solid #9ca3af;
-        }
-        .pdf-mode .question-container {
-            padding: 8px 10px !important;
-            margin-bottom: 0 !important;
-            border-bottom: 1.5px solid #cbd5e1 !important;
-        }
-        .pdf-mode .q-text {
-            font-size: 0.88rem !important;
-            line-height: 1.48 !important;
-        }
-        .pdf-mode .pdf-steps {
-            font-size: 0.84rem !important;
-            line-height: 1.75 !important;
-        }
+        /* PDF 頁首：標題縮小以騰出更多題目與作答空間 */
         .pdf-mode .paper-header {
-            margin-bottom: 8px !important;
-            padding-bottom: 5px !important;
+            margin-bottom: 3px !important;
+            padding-bottom: 3px !important;
+            border-bottom-width: 1.5px !important;
         }
         .pdf-mode .paper-title {
-            font-size: 1.25rem !important;
+            font-size: 1.02rem !important;
+            line-height: 1.2 !important;
         }
         .pdf-mode .student-info {
             display: flex !important;
-            font-size: 0.9rem !important;
+            gap: 10px !important;
+            font-size: 0.8rem !important;
+            line-height: 1.2 !important;
         }
         .pdf-mode .worksheet-subtitle {
-            font-size: 0.92rem !important;
-            margin-bottom: 8px !important;
+            font-size: 0.8rem !important;
+            margin-bottom: 5px !important;
+            line-height: 1.25 !important;
+        }
+        .pdf-mode .subtitle-bar {
+            width: 5px !important;
+            height: 12px !important;
+        }
+        /* PDF 8 題網格：強制 2 欄 × 4 列均分高度 */
+        .pdf-mode .questions-grid {
+            display: grid !important;
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+            grid-template-rows: repeat(4, minmax(0, 1fr)) !important;
+            column-gap: 6mm !important;
+            row-gap: 2.5mm !important;
+            flex-grow: 1 !important;
+            height: 100%;
+        }
+        .pdf-mode .question-container {
+            padding: 4px 5px 5px 5px !important;
+            margin-bottom: 0 !important;
+            border-bottom: 1px solid #9ca3af !important;
+            display: flex !important;
+            flex-direction: column !important;
+            justify-content: space-between !important;
+            overflow: hidden;
+        }
+        /* PDF 題號與題目字體放大、清晰易讀 */
+        .pdf-mode .q-num {
+            font-size: 1.08rem !important;
+            line-height: 1.38 !important;
+            min-width: 1.45rem !important;
+            color: #000000 !important;
+        }
+        .pdf-mode .q-text {
+            font-size: 1.08rem !important;
+            line-height: 1.38 !important;
+            color: #111827 !important;
+        }
+        /* PDF 作答區：提示字縮小、行距與書寫空間拉大 */
+        .pdf-mode .pdf-blank-steps {
+            display: flex !important;
+            flex-direction: column !important;
+            justify-content: space-between !important;
+            flex-grow: 1 !important;
+            margin-top: 6px !important;
+            padding-top: 2px !important;
+            font-size: 0.78rem !important;
+            color: #4b5563 !important;
+            line-height: 1.2 !important;
+        }
+        .pdf-mode .pdf-step-row {
+            flex: 1;
+            display: flex;
+            align-items: flex-start;
+            padding-top: 2px;
+            min-height: 11mm;
+        }
+        .pdf-mode .pdf-combined-row {
+            flex: 1.2;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding-top: 2px;
+            min-height: 13mm;
+        }
+        .pdf-mode .pdf-ans-line {
+            text-align: right;
+            padding-right: 4px;
+            padding-top: 2px;
+            font-size: 0.82rem !important;
+            color: #1f2937 !important;
+            font-weight: 500;
         }
 
         /* 解答卷專用樣式（白底黑灰字節省墨水） */
@@ -198,14 +252,20 @@
             display: none !important;
         }
         .pdf-mode.is-answer-sheet .answer-content {
-            display: block !important;
+            display: flex !important;
+            flex-direction: column !important;
+            justify-content: center !important;
+            flex-grow: 1 !important;
             background-color: #ffffff !important;
             border: 1px solid #9ca3af !important;
-            color: #1f2937 !important;
-            padding: 6px 10px !important;
+            color: #111827 !important;
+            padding: 6px 9px !important;
             margin-top: 6px !important;
-            font-size: 0.84rem !important;
+            font-size: 0.9rem !important;
             line-height: 1.6 !important;
+        }
+        .pdf-mode.is-answer-sheet .answer-content span {
+            color: #374151 !important;
         }
 
         /* 迷你小鍵盤動畫 */
@@ -222,12 +282,19 @@
             opacity: 1;
             pointer-events: auto;
         }
+
+        /* PDF 預覽視窗內的紙張陰影 */
+        #pdf-preview-sheet-host {
+            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
+            background: white;
+            transform-origin: top center;
+        }
     </style>
 </head>
 <body class="min-h-screen p-2 md:p-4 flex flex-col items-center">
 
     <!-- 頂部通知條 (取代 alert) -->
-    <div id="toast-box" class="no-print fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2 rounded-lg shadow-lg text-sm font-medium text-white transition-all"></div>
+    <div id="toast-box" class="no-print fixed top-4 left-1/2 -translate-x-1/2 z-[70] hidden px-4 py-2 rounded-lg shadow-lg text-sm font-medium text-white transition-all"></div>
 
     <!-- 控制面板 -->
     <div class="no-print bg-white rounded-xl shadow-sm p-3 mb-5 w-full max-w-5xl border-t-4 border-orange-500 overflow-x-auto">
@@ -270,26 +337,27 @@
                     顯示網頁解答
                 </button>
 
-                <!-- 匯出題目卷 -->
-                <button onclick="exportPDF(false)" class="bg-green-600 hover:bg-green-700 text-white text-sm font-medium py-1.5 px-3 rounded-lg shadow-sm transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
+                <!-- 預覽並匯出題目卷 -->
+                <button onclick="openPdfPreview(false)" class="bg-green-600 hover:bg-green-700 text-white text-sm font-medium py-1.5 px-3 rounded-lg shadow-sm transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
                     </svg>
-                    匯出題目卷
+                    預覽／匯出題目卷
                 </button>
 
-                <!-- 匯出解答卷 -->
-                <button onclick="exportPDF(true)" class="bg-red-500 hover:bg-red-600 text-white text-sm font-medium py-1.5 px-3 rounded-lg shadow-sm transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
+                <!-- 預覽並匯出解答卷 -->
+                <button onclick="openPdfPreview(true)" class="bg-red-500 hover:bg-red-600 text-white text-sm font-medium py-1.5 px-3 rounded-lg shadow-sm transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                     </svg>
-                    匯出解答卷
+                    預覽／匯出解答卷
                 </button>
             </div>
         </div>
         <!-- 簡短操作提示 -->
         <div class="mt-2 pt-2 border-t border-gray-100 flex flex-wrap items-center justify-between text-xs text-gray-500 gap-2">
-            <span>💡 <b>互動練習提示：</b>點選每題的「先算」、「再算」或「合併成一個算式」方框，即可叫出底部迷你小鍵盤直接點選數字與符號列式！</span>
+            <span>💡 <b>互動練習提示：</b>點選每題的「先算」、「再算」或「合併成一個算式」方框，即可叫出底部迷你小鍵盤直接點選數字與符號列式！點選右上角按鈕可先預覽 A4 版面再下載 PDF。</span>
             <span id="score-badge" class="hidden font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full"></span>
         </div>
     </div>
@@ -310,11 +378,11 @@
                         </div>
                     </div>
                     <div class="worksheet-subtitle text-sm font-medium text-gray-700 mb-3 flex items-center gap-1.5">
-                        <span class="inline-block w-2 h-4 bg-orange-400 rounded-sm"></span>
+                        <span class="subtitle-bar inline-block w-2 h-4 bg-orange-400 rounded-sm"></span>
                         先算算看，再用一個算式把問題和答案記下來。
                     </div>
                     <!-- 8 題網格 (2 欄 × 4 列) -->
-                    <div id="questions-grid-left" class="grid grid-cols-1 md:grid-cols-2 grid-rows-4 gap-x-6 gap-y-3 flex-grow text-sm"></div>
+                    <div id="questions-grid-left" class="questions-grid grid grid-cols-1 md:grid-cols-2 grid-rows-4 gap-x-6 gap-y-3 flex-grow text-sm"></div>
                 </div>
 
             </div>
@@ -324,6 +392,58 @@
     <!-- 專屬版權宣告頁尾 -->
     <div class="no-print text-center text-gray-400 text-sm mt-4 mb-4 tracking-wider">
         &copy; 谷宗芸老師設計 / AI 輔助生成
+    </div>
+
+    <!-- ================= PDF 匯出前預覽視窗 (Modal) ================= -->
+    <div id="pdf-preview-modal" class="no-print fixed inset-0 z-50 hidden bg-slate-900/75 backdrop-blur-sm flex flex-col">
+        <!-- 預覽視窗頂部工具列 -->
+        <div class="bg-slate-800 text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-700 shrink-0 shadow-md">
+            <div class="flex items-center gap-3">
+                <span class="font-bold text-sm md:text-base tracking-wide flex items-center gap-1.5">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                    PDF 列印預覽（A4 直式・單頁 8 題）
+                </span>
+
+                <!-- 題目卷 / 解答卷 即時切換 -->
+                <div class="inline-flex rounded-lg bg-slate-700 p-0.5 text-xs font-medium">
+                    <button type="button" id="preview-tab-q" onclick="switchPreviewMode(false)" class="px-3 py-1 rounded-md transition-colors">題目卷</button>
+                    <button type="button" id="preview-tab-a" onclick="switchPreviewMode(true)" class="px-3 py-1 rounded-md transition-colors">解答卷</button>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <!-- 縮放檢視切換 -->
+                <div class="hidden sm:flex items-center gap-1 bg-slate-700 rounded-lg px-2 py-1 text-xs">
+                    <button type="button" onclick="adjustPreviewZoom(-0.1)" class="hover:text-orange-300 px-1 font-bold" title="縮小">－</button>
+                    <span id="preview-zoom-label" class="w-11 text-center font-mono">100%</span>
+                    <button type="button" onclick="adjustPreviewZoom(0.1)" class="hover:text-orange-300 px-1 font-bold" title="放大">＋</button>
+                    <button type="button" onclick="fitPreviewToScreen()" class="ml-1 pl-1.5 border-l border-slate-600 hover:text-orange-300">適中</button>
+                </div>
+
+                <!-- 確認下載 PDF -->
+                <button type="button" id="confirm-download-pdf-btn" onclick="confirmDownloadPDF()" class="bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-bold px-4 py-1.5 rounded-lg shadow transition-colors flex items-center gap-1.5">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                    </svg>
+                    確認下載 PDF
+                </button>
+
+                <!-- 關閉預覽 -->
+                <button type="button" onclick="closePdfPreview()" class="bg-slate-600 hover:bg-slate-500 text-white text-sm font-medium px-3 py-1.5 rounded-lg transition-colors">
+                    關閉
+                </button>
+            </div>
+        </div>
+
+        <!-- 預覽紙張捲動區 -->
+        <div id="pdf-preview-scroll" class="flex-1 overflow-auto p-4 md:p-6 flex justify-center items-start">
+            <div id="pdf-preview-scale-wrapper" class="flex justify-center">
+                <!-- 這裡動態放一份與實際 PDF 100% 相同的 A4 版面 -->
+                <div id="pdf-preview-sheet-host"></div>
+            </div>
+        </div>
     </div>
 
     <!-- ================= 迷你浮動算式小鍵盤 (僅網頁版顯示) ================= -->
@@ -400,7 +520,7 @@
         function showToast(msg, type = 'info') {
             const box = document.getElementById('toast-box');
             box.textContent = msg;
-            box.className = 'no-print fixed top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-lg shadow-lg text-sm font-medium text-white transition-all';
+            box.className = 'no-print fixed top-4 left-1/2 -translate-x-1/2 z-[70] px-4 py-2 rounded-lg shadow-lg text-sm font-medium text-white transition-all';
             if (type === 'success') box.classList.add('bg-emerald-600');
             else if (type === 'error') box.classList.add('bg-red-600');
             else box.classList.add('bg-slate-800');
@@ -690,11 +810,7 @@
                 category: 'mul_div',
                 build: () => {
                     const C = getRandomInt(4, 9);
-                    const ans = getRandomInt(8, 24);
                     const B = getRandomInt(3, 8);
-                    // 確保 A*B 可被 C 整除
-                    const total = C * ans;
-                    // 找一個合理結構：讓 A 為 C 的倍數或 B 為 C 的因數
                     const k = getRandomInt(2, 6);
                     const A2 = C * k;
                     const mid = A2 * B;
@@ -784,7 +900,7 @@
             },
 
             // ==================== 三、四則混合（需要括號：先加減、後乘除） ====================
-            // --- 結構 1: (A - B) ÷ C = ans (像附件第 1 題) ---
+            // --- 結構 1: (A - B) ÷ C = ans ---
             {
                 category: 'brackets',
                 build: () => {
@@ -870,7 +986,7 @@
                 }
             },
 
-            // --- 結構 2: (A + B) ÷ C = ans (像附件第 2 題) ---
+            // --- 結構 2: (A + B) ÷ C = ans ---
             {
                 category: 'brackets',
                 build: () => {
@@ -1096,7 +1212,8 @@
                 }
             },
 
-            // --- 結構 5: A ÷ B + C = ans (像附件第 3 題) ---
+            // ==================== 四、四則混合（不需括號：先乘除、後加減） ====================
+            // --- 結構 5: A ÷ B + C = ans ---
             {
                 category: 'no_brackets',
                 build: () => {
@@ -1323,7 +1440,7 @@
                     });
                 }
             },
-            // --- 結構 9: C - A ÷ B = ans (像附件圖 5(2)：1131 - 585 ÷ 3) ---
+            // --- 結構 9: C - A ÷ B = ans ---
             {
                 category: 'no_brackets',
                 build: () => {
@@ -1374,12 +1491,9 @@
         function makeProblem(obj) {
             return {
                 ...obj,
-                // 題目中三個數字（保持在題目出現順序，供小鍵盤快選）
                 quickNums: [...obj.nums],
-                // 學生作答狀態
                 userInputs: { step1: '', step2: '', combined: '' },
                 status: { step1: null, step2: null, combined: null },
-                // 單題解答顯示狀態
                 showAnswer: allAnswersVisible
             };
         }
@@ -1389,6 +1503,10 @@
         let allAnswersVisible = false;
         let activeQIndex = null;
         let activeField = null; // 'step1' | 'step2' | 'combined'
+
+        // PDF 預覽狀態
+        let previewIncludeAnswers = false;
+        let previewZoom = 0.75;
 
         const FIELD_ORDER = ['step1', 'step2', 'combined'];
         const FIELD_LABELS = {
@@ -1404,7 +1522,6 @@
             let selected = [];
 
             if (mode === 'all') {
-                // 綜合題型：從四大類各隨機抽出 2 題（共 8 題）再打亂順序，確保加減乘除所有型別都包含
                 const categories = ['add_sub', 'mul_div', 'brackets', 'no_brackets'];
                 categories.forEach(cat => {
                     const catPool = problemGenerators.filter(g => g.category === cat);
@@ -1422,9 +1539,7 @@
                 return q;
             });
 
-            // 隱藏上次成績徽章
             document.getElementById('score-badge').classList.add('hidden');
-
             renderGrid('questions-grid-left', true);
         }
 
@@ -1440,7 +1555,7 @@
                 // 將題目中的數字加粗
                 const highlightedText = data.text.replace(/(\d+)/g, '<span class="font-bold text-gray-900">$1</span>');
 
-                // 網頁互動區 HTML（僅左半部顯示於網頁，PDF 模式會自動隱藏）
+                // 網頁互動區 HTML（PDF 模式會自動隱藏）
                 const interactiveHTML = isInteractive ? `
                     <div class="web-only mt-2 space-y-1.5">
                         <div class="flex items-center gap-1.5">
@@ -1474,16 +1589,16 @@
                     </div>
                 ` : '';
 
-                // PDF 題目卷空白作答區 HTML（僅 PDF 題目卷顯示）
+                // PDF 題目卷空白作答區 HTML（字體小、行距寬敞方便手寫）
                 const pdfBlankHTML = `
-                    <div class="pdf-only pdf-blank-steps pdf-steps mt-2 text-gray-600 flex-grow flex flex-col justify-between">
-                        <div>先算：</div>
-                        <div>再算：</div>
-                        <div>
+                    <div class="pdf-only pdf-blank-steps">
+                        <div class="pdf-step-row">先算：</div>
+                        <div class="pdf-step-row">再算：</div>
+                        <div class="pdf-combined-row">
                             <div>合併成一個算式：</div>
-                            <div class="border-b border-gray-500 w-11/12 mt-5 mb-1"></div>
+                            <div class="border-b border-gray-400 w-11/12 mb-0.5"></div>
                         </div>
-                        <div class="text-right pr-2 mt-1">答：＿＿＿＿＿＿</div>
+                        <div class="pdf-ans-line">答：＿＿＿＿＿＿</div>
                     </div>
                 `;
 
@@ -1498,9 +1613,9 @@
                 `;
 
                 card.innerHTML = `
-                    <div class="flex items-start gap-1.5">
-                        <span class="q-badge">${data.index}</span>
-                        <p class="q-text text-gray-800 text-sm leading-relaxed flex-grow text-justify">${highlightedText}</p>
+                    <div class="flex items-start gap-1">
+                        <span class="q-num">${data.index}.</span>
+                        <p class="q-text text-gray-800 text-[0.98rem] leading-relaxed flex-grow text-justify">${highlightedText}</p>
                     </div>
                     ${interactiveHTML}
                     ${pdfBlankHTML}
@@ -1511,9 +1626,23 @@
             });
         }
 
+        // ================= 單題解答切換 =================
+        function toggleSingleAnswer(qIdx) {
+            const q = currentQuestionsData[qIdx];
+            if (!q) return;
+            q.showAnswer = !q.showAnswer;
+            const ansDiv = document.getElementById(`answer-${qIdx}`);
+            const ansBtn = document.getElementById(`ans-btn-${qIdx}`);
+            if (ansDiv) {
+                ansDiv.classList.toggle('show', q.showAnswer);
+            }
+            if (ansBtn) {
+                ansBtn.textContent = q.showAnswer ? '隱藏解答' : '看解答';
+            }
+        }
+
         // ================= 迷你小鍵盤邏輯 =================
         function openSlot(qIdx, field) {
-            // 移除原本高亮
             document.querySelectorAll('.eq-slot.active-slot').forEach(el => el.classList.remove('active-slot'));
 
             activeQIndex = qIdx;
@@ -1522,7 +1651,6 @@
             const slotEl = document.getElementById(`slot-${qIdx}-${field}`);
             if (slotEl) {
                 slotEl.classList.add('active-slot');
-                // 確保點選的格子捲動到可視範圍，不被小鍵盤遮擋
                 slotEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }
 
@@ -1559,7 +1687,6 @@
             }
             if (quickNumsEl) {
                 quickNumsEl.innerHTML = '';
-                // 題目原本的三個數字快選鈕
                 q.quickNums.forEach(num => {
                     const btn = document.createElement('button');
                     btn.type = 'button';
@@ -1569,7 +1696,6 @@
                     quickNumsEl.appendChild(btn);
                 });
 
-                // 填寫「再算」時，額外提供「先算結果」快選鈕
                 if (activeField === 'step2' && !q.quickNums.includes(q.step1Ans)) {
                     const midBtn = document.createElement('button');
                     midBtn.type = 'button';
@@ -1593,7 +1719,6 @@
             if (activeQIndex === null || activeField === null) return;
             const q = currentQuestionsData[activeQIndex];
             q.userInputs[activeField] = (q.userInputs[activeField] + token).replace(/\s{2,}/g, ' ');
-            // 編輯時先清除該格對錯樣式
             q.status[activeField] = null;
             clearQuestionStatusBadge(activeQIndex);
             refreshSlotDisplay(activeQIndex, activeField);
@@ -1605,7 +1730,6 @@
             const q = currentQuestionsData[activeQIndex];
             let str = q.userInputs[activeField];
             if (!str) return;
-            // 若尾端是 " + " 這類帶空白的運算子，一次刪除整個運算子更順手
             if (/\s[+\-×÷=]\s$/.test(str)) {
                 str = str.slice(0, -3);
             } else {
@@ -1669,8 +1793,16 @@
             }
         }
 
-        // 支援實體鍵盤輸入（方便電腦版操作）
+        // 支援實體鍵盤輸入（方便電腦版操作）與 ESC 關閉預覽
         document.addEventListener('keydown', (e) => {
+            const modal = document.getElementById('pdf-preview-modal');
+            if (!modal.classList.contains('hidden')) {
+                if (e.key === 'Escape') {
+                    closePdfPreview();
+                }
+                return;
+            }
+
             if (activeQIndex === null || activeField === null) return;
             if (e.key === 'Escape') {
                 closeKeyboard();
@@ -1718,7 +1850,6 @@
         }
 
         function safeEvalMath(expr) {
-            // 僅允許數字、四則運算符號與括號
             if (!/^[0-9+\-*/().]+$/.test(expr)) return null;
             try {
                 const res = Function('"use strict"; return (' + expr + ')')();
@@ -1754,10 +1885,8 @@
             const lhsVal = safeEvalMath(lhs);
             if (lhsVal === null) return false;
 
-            // 檢查算式結果與等號右側答案是否皆等於正確值
             if (lhsVal !== expectedValue || rhsNum !== expectedValue) return false;
 
-            // 檢查算式使用的數字是否與預期一致（允許加法、乘法交換律）
             const usedNums = extractNumbersSorted(lhs);
             return arraysEqual(usedNums, expectedNumsSorted);
         }
@@ -1775,7 +1904,6 @@
             FIELD_ORDER.forEach(f => refreshSlotDisplay(qIdx, f));
             const isAllRight = q.status.step1 && q.status.step2 && q.status.combined;
 
-            // 更新該題的小型對錯狀態標籤
             const statusEl = document.getElementById(`q-status-${qIdx}`);
             if (statusEl) {
                 if (isAllRight) {
@@ -1850,6 +1978,132 @@
             }
         }
 
+        // ================= PDF 匯出前預覽視窗邏輯 =================
+        function openPdfPreview(includeAnswers) {
+            closeKeyboard();
+            previewIncludeAnswers = includeAnswers;
+
+            const modal = document.getElementById('pdf-preview-modal');
+            modal.classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+
+            renderPreviewSheet();
+            // 等畫面渲染出容器寬度後自動調整至適中縮放
+            requestAnimationFrame(() => fitPreviewToScreen());
+        }
+
+        function closePdfPreview() {
+            const modal = document.getElementById('pdf-preview-modal');
+            modal.classList.add('hidden');
+            document.body.style.overflow = '';
+        }
+
+        function switchPreviewMode(includeAnswers) {
+            previewIncludeAnswers = includeAnswers;
+            renderPreviewSheet();
+            applyPreviewZoom();
+        }
+
+        function renderPreviewSheet() {
+            const tabQ = document.getElementById('preview-tab-q');
+            const tabA = document.getElementById('preview-tab-a');
+
+            if (previewIncludeAnswers) {
+                tabA.className = 'px-3 py-1 rounded-md bg-red-500 text-white font-bold transition-colors';
+                tabQ.className = 'px-3 py-1 rounded-md text-slate-300 hover:text-white transition-colors';
+            } else {
+                tabQ.className = 'px-3 py-1 rounded-md bg-green-600 text-white font-bold transition-colors';
+                tabA.className = 'px-3 py-1 rounded-md text-slate-300 hover:text-white transition-colors';
+            }
+
+            // 複製實際試卷內容並套用完全相同的 .pdf-mode 樣式，達成 100% 所見即所得
+            const source = document.getElementById('printable-content');
+            const clone = source.cloneNode(true);
+            clone.id = 'pdf-preview-clone';
+            clone.classList.remove('screen-view', 'shadow-xl', 'border', 'border-gray-200');
+            clone.classList.add('pdf-mode');
+            if (previewIncludeAnswers) {
+                clone.classList.add('is-answer-sheet');
+            }
+
+            // 移除複製節點中重複的 id 以避免干擾主畫面
+            clone.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+
+            // 更新預覽標題與解答顯示狀態
+            clone.querySelectorAll('.paper-title').forEach(el => {
+                if (previewIncludeAnswers) {
+                    el.innerText = '四則運算應用題練習卷 (解答)';
+                    el.classList.add('text-red-700');
+                } else {
+                    el.innerText = '四則運算應用題練習卷';
+                    el.classList.remove('text-red-700');
+                }
+            });
+
+            clone.querySelectorAll('.answer-content').forEach(div => {
+                if (previewIncludeAnswers) div.classList.add('show');
+                else div.classList.remove('show');
+            });
+
+            const host = document.getElementById('pdf-preview-sheet-host');
+            host.innerHTML = '';
+            host.appendChild(clone);
+        }
+
+        function fitPreviewToScreen() {
+            const scrollArea = document.getElementById('pdf-preview-scroll');
+            const clone = document.getElementById('pdf-preview-clone');
+            if (!scrollArea || !clone) return;
+
+            const availW = scrollArea.clientWidth - 40;
+            const availH = scrollArea.clientHeight - 40;
+            const sheetW = clone.offsetWidth || 794;
+            const sheetH = clone.offsetHeight || 1118;
+
+            const scaleW = availW / sheetW;
+            const scaleH = availH / sheetH;
+            previewZoom = Math.min(1, Math.max(0.35, Math.min(scaleW, scaleH)));
+            applyPreviewZoom();
+        }
+
+        function adjustPreviewZoom(delta) {
+            previewZoom = Math.min(1.3, Math.max(0.35, Math.round((previewZoom + delta) * 10) / 10));
+            applyPreviewZoom();
+        }
+
+        function applyPreviewZoom() {
+            const host = document.getElementById('pdf-preview-sheet-host');
+            const wrapper = document.getElementById('pdf-preview-scale-wrapper');
+            const clone = document.getElementById('pdf-preview-clone');
+            const label = document.getElementById('preview-zoom-label');
+            if (!host || !wrapper || !clone) return;
+
+            const sheetW = clone.offsetWidth || 794;
+            const sheetH = clone.offsetHeight || 1118;
+
+            host.style.transform = `scale(${previewZoom})`;
+            // 同步調整外層高度與寬度，避免縮放後下方留白過大或捲軸不準
+            wrapper.style.width = `${Math.ceil(sheetW * previewZoom)}px`;
+            wrapper.style.height = `${Math.ceil(sheetH * previewZoom)}px`;
+
+            if (label) {
+                label.textContent = `${Math.round(previewZoom * 100)}%`;
+            }
+        }
+
+        window.addEventListener('resize', () => {
+            const modal = document.getElementById('pdf-preview-modal');
+            if (modal && !modal.classList.contains('hidden')) {
+                fitPreviewToScreen();
+            }
+        });
+
+        function confirmDownloadPDF() {
+            const includeAnswers = previewIncludeAnswers;
+            closePdfPreview();
+            exportPDF(includeAnswers);
+        }
+
         // ================= 匯出 A4 直式單份 8 題 PDF =================
         function exportPDF(includeAnswers) {
             closeKeyboard();
@@ -1857,13 +2111,13 @@
             showToast(includeAnswers ? '正在產生解答卷 PDF，請稍候…' : '正在產生題目卷 PDF，請稍候…', 'info');
 
             const wasAnswersVisible = allAnswersVisible;
-            const answerDivs = document.querySelectorAll('.answer-content');
+            const answerDivs = document.querySelectorAll('#printable-content .answer-content');
             answerDivs.forEach(div => {
                 if (includeAnswers) div.classList.add('show');
                 else div.classList.remove('show');
             });
 
-            const titleElements = document.querySelectorAll('.paper-title');
+            const titleElements = document.querySelectorAll('#printable-content .paper-title');
             titleElements.forEach(el => {
                 if (includeAnswers) {
                     el.innerText = '四則運算應用題練習卷 (解答)';
@@ -1879,7 +2133,6 @@
             element.classList.add('pdf-mode');
             if (includeAnswers) element.classList.add('is-answer-sheet');
 
-            // 強制在 PDF 模式使用 2 欄 × 4 列排版（共 8 題）
             const leftGrid = document.getElementById('questions-grid-left');
             leftGrid.classList.remove('grid-cols-1', 'md:grid-cols-2');
             leftGrid.classList.add('grid-cols-2');
