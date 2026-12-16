@@ -1,0 +1,1345 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>小數與單位比大小練習生成器</title>
+    <!-- 載入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 載入 html2pdf.js 支援一鍵直接匯出 PDF 檔案 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap');
+
+        body {
+            font-family: "Inter", "Noto Sans TC", sans-serif;
+            background-color: #f1f5f9;
+            color: #1e293b;
+            margin: 0;
+            padding: 0;
+        }
+
+        /* =========================================================
+           共用分數直式排版樣式（進階分數與小數互換題型用）
+           ========================================================= */
+        .fraction {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            vertical-align: middle;
+            margin: 0 2px;
+            line-height: 1.05;
+        }
+        .fraction .num {
+            border-bottom: 1.3px solid currentColor;
+            width: 100%;
+            text-align: center;
+            padding: 0 2px;
+        }
+        .fraction .den {
+            text-align: center;
+            padding: 0 2px;
+        }
+        .mixed-number {
+            display: inline-flex;
+            align-items: center;
+            vertical-align: middle;
+        }
+        .whole-number {
+            margin-right: 2px;
+            font-weight: 600;
+        }
+
+        /* =========================================================
+           網頁互動模式樣式
+           ========================================================= */
+        .web-fraction-text { font-size: 0.95rem; }
+        .web-whole-text { font-size: 1.05rem; }
+
+        .bracket-btn {
+            cursor: pointer;
+            color: #2563eb;
+            font-weight: 700;
+            padding: 2px 6px;
+            border-radius: 6px;
+            min-width: 52px;
+            text-align: center;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #eff6ff;
+            border: 1.5px solid #bfdbfe;
+            transition: all 0.15s ease;
+            user-select: none;
+            white-space: nowrap;
+        }
+        .bracket-btn:hover {
+            background-color: #dbeafe;
+            border-color: #60a5fa;
+        }
+        .bracket-btn.answered {
+            color: #0f172a;
+            background-color: #f8fafc;
+            border-color: #94a3b8;
+        }
+        .bracket-btn.is-correct {
+            background-color: #f0fdf4;
+            border-color: #22c55e;
+            color: #15803d;
+        }
+        .bracket-btn.is-wrong {
+            background-color: #fef2f2;
+            border-color: #ef4444;
+            color: #b91c1c;
+        }
+
+        /* 點擊括號彈出的 ＜ ＝ ＞ 選擇氣泡 */
+        .symbol-menu {
+            position: absolute;
+            bottom: calc(100% + 6px);
+            left: 50%;
+            transform: translateX(-50%);
+            background: #ffffff;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 10px;
+            box-shadow: 0 10px 25px rgba(15, 23, 42, 0.16);
+            display: none;
+            z-index: 60;
+            padding: 5px;
+            gap: 6px;
+        }
+        .symbol-menu.show {
+            display: flex;
+        }
+
+        .menu-btn {
+            width: 38px;
+            height: 38px;
+            font-size: 1.25rem;
+            font-weight: 700;
+            border-radius: 8px;
+            background-color: #f1f5f9;
+            color: #1d4ed8;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.12s ease;
+        }
+        .menu-btn:hover {
+            background-color: #2563eb;
+            color: #ffffff;
+            transform: translateY(-1px);
+        }
+
+        /* =========================================================
+           A4 橫向左右雙拼考卷樣式（預覽視窗與列印 / PDF 共用）
+           ========================================================= */
+        .a4-landscape-sheet {
+            width: 297mm;
+            height: 209mm; /* 留 1mm 安全緩衝避免產生空白頁 */
+            background: #ffffff;
+            display: flex;
+            flex-direction: row;
+            box-sizing: border-box;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .print-half {
+            width: 148.5mm;
+            height: 209mm;
+            padding: 5.5mm 6mm;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            color: #000000;
+        }
+
+        .print-divider {
+            border-right: 1px dashed #94a3b8;
+        }
+
+        .cut-icon-top, .cut-icon-bottom {
+            position: absolute;
+            right: -6px;
+            font-size: 10px;
+            color: #64748b;
+            background: #ffffff;
+            line-height: 1;
+            padding: 2px 0;
+            z-index: 5;
+        }
+        .cut-icon-top { top: 3mm; }
+        .cut-icon-bottom { bottom: 3mm; }
+
+        .print-header {
+            border-bottom: 1.2pt solid #111827;
+            padding-bottom: 2.5mm;
+            margin-bottom: 3mm;
+            flex-shrink: 0;
+        }
+
+        .print-title-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 2mm;
+        }
+
+        .print-title {
+            font-size: 11.5pt;
+            font-weight: 700;
+            color: #000000;
+            letter-spacing: 0.02em;
+        }
+
+        .print-score-hint {
+            font-size: 8.5pt;
+            color: #374151;
+        }
+
+        .print-meta-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 9pt;
+            color: #111827;
+        }
+
+        .print-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            column-gap: 4.5mm;
+            row-gap: 2mm;
+            flex-grow: 1;
+            align-content: space-between;
+        }
+
+        .print-cell {
+            display: flex;
+            align-items: center;
+            justify-content: flex-start;
+            font-size: 10pt;
+            line-height: 1.25;
+            border-bottom: 0.5pt dashed #e5e7eb;
+            padding-bottom: 1.2mm;
+            white-space: nowrap;
+        }
+
+        .print-cell.is-large-16 {
+            font-size: 10.6pt;
+            padding-bottom: 2mm;
+        }
+
+        .print-num {
+            font-size: 9.5pt;
+            color: #111827;
+            font-weight: 600;
+            margin-right: 3px;
+            flex-shrink: 0;
+        }
+
+        .print-expr-wrap {
+            display: inline-flex;
+            align-items: center;
+            flex-wrap: nowrap;
+            gap: 2px;
+        }
+
+        .print-bracket {
+            margin: 0 3px;
+            font-size: 10pt;
+            font-weight: 600;
+            letter-spacing: 0.02em;
+            flex-shrink: 0;
+        }
+
+        .print-ans-symbol {
+            color: #dc2626;
+            font-weight: 700;
+            padding: 0 3px;
+        }
+
+        .print-fraction-text { font-size: 8.5pt; }
+        .print-whole-text { font-size: 10pt; margin-right: 1px; }
+
+        /* 預設螢幕上隱藏原生列印容器 */
+        #print-container {
+            display: none;
+        }
+
+        /* =========================================================
+           原生列印樣式 (@media print)
+           ========================================================= */
+        @page {
+            size: A4 landscape;
+            margin: 0;
+        }
+
+        @media print {
+            html, body {
+                width: 297mm;
+                height: auto !important;
+                background-color: #ffffff !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            #web-container {
+                display: none !important;
+            }
+            #print-container {
+                display: block !important;
+                width: 297mm !important;
+            }
+            .a4-landscape-sheet {
+                width: 297mm !important;
+                height: 209mm !important;
+                margin: 0 !important;
+                box-shadow: none !important;
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
+            }
+            #print-sheet-questions {
+                page-break-after: always !important;
+                break-after: page !important;
+            }
+            body.no-print-answer #print-sheet-questions {
+                page-break-after: avoid !important;
+                break-after: avoid !important;
+            }
+            body.no-print-answer #print-sheet-answers {
+                display: none !important;
+            }
+            #print-sheet-answers {
+                page-break-after: avoid !important;
+                break-after: avoid !important;
+            }
+        }
+
+        /* 錯誤晃動動畫 */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-3px); }
+            50% { transform: translateX(3px); }
+            75% { transform: translateX(-3px); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- 頂部輕量通知條 (取代 alert()) -->
+    <div id="toast-box" class="no-print fixed top-4 left-1/2 -translate-x-1/2 z-[80] hidden px-4 py-2 rounded-xl shadow-lg text-sm font-medium text-white bg-slate-800 transition-all"></div>
+
+    <!-- =========================================================
+         頂部控制面板 (列印時隱藏)
+         ========================================================= -->
+    <header class="no-print p-3 md:p-5 flex flex-col items-center">
+        <div class="bg-white p-4 md:p-5 rounded-2xl shadow-md w-full max-w-5xl flex flex-col gap-4 border border-slate-200 border-t-4 border-t-blue-600">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold text-lg shadow-sm">
+                        ＞
+                    </div>
+                    <div>
+                        <h1 class="text-lg md:text-xl font-bold text-slate-800">小數與單位比大小練習生成器</h1>
+                        <p class="text-xs text-slate-500">涵蓋位值補零陷阱、幾個 0.01 換算、位值組合與生活單位比較</p>
+                    </div>
+                </div>
+
+                <!-- 得分徽章 -->
+                <div id="score-badge" class="hidden px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold text-sm"></div>
+            </div>
+
+            <!-- 題型與設定篩選列 -->
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200 items-center">
+                <div class="md:col-span-6 flex flex-col sm:flex-row sm:items-center gap-2">
+                    <label for="topic-select" class="font-bold text-slate-700 text-sm whitespace-nowrap">出題範圍：</label>
+                    <select id="topic-select" onchange="generateQuestions()" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-xs">
+                        <option value="sample_all" selected>範例圖全題型（小數比較＋幾個0.01＋位值組合＋單位換算）</option>
+                        <option value="all_with_frac">全範圍進階混合（含分數與小數互換比大小）</option>
+                        <option value="decimal_only">1. 小數直接比大小（十分位/百分位/補零陷阱）</option>
+                        <option value="count_units">2. 計數單位換算（幾個 0.1 / 0.01 比較）</option>
+                        <option value="place_compose">3. 位值組合比較（幾個 1、幾個 0.1 和幾個 0.01）</option>
+                        <option value="unit_convert">4. 生活單位換算（公分/公尺、公克/公斤、毫升/公升）</option>
+                        <option value="frac_dec">5. 分數與小數互換比大小（進階練習）</option>
+                    </select>
+                </div>
+
+                <div class="md:col-span-3 flex items-center gap-2">
+                    <label for="print-count-select" class="font-bold text-slate-700 text-sm whitespace-nowrap">紙本題數：</label>
+                    <select id="print-count-select" onchange="renderPrintSheets()" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="16" selected>每份 16 題（2欄×8列）</option>
+                        <option value="20">每份 20 題（2欄×10列）</option>
+                    </select>
+                </div>
+
+                <div class="md:col-span-3 flex items-center justify-start md:justify-end">
+                    <label class="inline-flex items-center gap-2 text-sm text-slate-700 font-medium cursor-pointer select-none">
+                        <input type="checkbox" id="chk-include-ans" checked onchange="syncAnswerSheetOption()" class="w-4 h-4 rounded accent-blue-600">
+                        <span>列印／PDF 含第 2 頁解答</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- 操作按鈕列 -->
+            <div class="flex flex-wrap items-center justify-center gap-2.5">
+                <button type="button" onclick="generateQuestions()" class="bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-semibold text-sm py-2 px-4 rounded-xl shadow-sm transition flex items-center gap-1.5">
+                    <span>🔄</span> 重新亂數出題
+                </button>
+
+                <button type="button" onclick="checkAllAnswers()" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-semibold text-sm py-2 px-4 rounded-xl shadow-sm transition flex items-center gap-1.5">
+                    <span>✔</span> 全部批改
+                </button>
+
+                <button type="button" id="btn-toggle-web-ans" onclick="toggleWebAnswers()" class="bg-amber-500 hover:bg-amber-600 active:scale-95 text-white font-semibold text-sm py-2 px-4 rounded-xl shadow-sm transition flex items-center gap-1.5">
+                    <span>👁️</span> <span id="web-ans-label">顯示網頁解答</span>
+                </button>
+
+                <button type="button" onclick="openPrintPreview()" class="bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-semibold text-sm py-2 px-4 rounded-xl shadow-sm transition flex items-center gap-1.5">
+                    <span>📄</span> 預覽紙本 / 匯出 PDF
+                </button>
+
+                <button type="button" onclick="window.print()" class="bg-slate-800 hover:bg-slate-900 active:scale-95 text-white font-semibold text-sm py-2 px-4 rounded-xl shadow-sm transition flex items-center gap-1.5">
+                    <span>🖨️</span> 直接列印
+                </button>
+            </div>
+
+            <p class="text-xs text-slate-500 text-center">
+                💡 網頁版一次顯示 <strong>20 題</strong>（點擊括號可選擇 <strong>＜、＝ 或 ＞</strong>，亦可用鍵盤 <code>&lt;</code> <code>=</code> <code>&gt;</code> 作答）；列印與匯出 PDF 自動排版為 <strong>A4 橫向左右雙拼</strong>（1 張 A4 裁切為 2 份試卷）。
+            </p>
+        </div>
+    </header>
+
+    <!-- =========================================================
+         網頁互動練習區 (列印時隱藏)
+         ========================================================= -->
+    <main id="web-container" class="no-print flex-1 max-w-5xl mx-auto px-3 md:px-5 pb-10 w-full">
+        <div class="bg-white rounded-2xl shadow-lg border border-slate-200 p-4 md:p-7 w-full">
+            <div class="mb-5 pb-3 border-b border-slate-200 flex flex-wrap justify-between items-center gap-2">
+                <div class="flex items-center gap-2">
+                    <span class="inline-flex items-center justify-center w-7 h-7 rounded-md bg-slate-400 text-white font-bold text-sm">3</span>
+                    <h2 class="text-base md:text-lg font-bold text-slate-800">比比看，在（　）裡填入 ＜、＝ 或 ＞。</h2>
+                </div>
+                <span class="text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 px-3 py-1 rounded-full">網頁互動模式（共 20 題）</span>
+            </div>
+
+            <!-- 20 題雙欄排列 -->
+            <div id="web-questions-list" class="grid grid-cols-1 md:grid-cols-2 gap-x-5 gap-y-3">
+                <!-- 由 JS 動態生成 -->
+            </div>
+        </div>
+    </main>
+
+    <!-- =========================================================
+         A4 橫向列印容器 (僅在瀏覽器列印時顯示)
+         ========================================================= -->
+    <div id="print-container">
+        <!-- 第 1 頁：題目卷（左右各一半相同題目） -->
+        <div id="print-sheet-questions" class="a4-landscape-sheet"></div>
+        <!-- 第 2 頁：解答卷（左右各一半相同解答） -->
+        <div id="print-sheet-answers" class="a4-landscape-sheet"></div>
+    </div>
+
+    <!-- =========================================================
+         紙本預覽與匯出 PDF 視窗 Modal (列印時隱藏)
+         ========================================================= -->
+    <div id="pdf-preview-modal" class="no-print fixed inset-0 z-50 hidden bg-slate-900/75 backdrop-blur-sm flex flex-col">
+        <div class="bg-slate-800 text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-700 shrink-0 shadow-md">
+            <div class="flex items-center gap-3">
+                <span class="font-bold text-sm md:text-base flex items-center gap-1.5">
+                    <span>📄</span> A4 橫向雙拼預覽（1 張裁切 2 份）
+                </span>
+                <div class="inline-flex rounded-lg bg-slate-700 p-0.5 text-xs font-medium">
+                    <button type="button" id="tab-preview-q" onclick="switchPreviewPage('q')" class="px-3 py-1 rounded-md bg-blue-600 text-white font-bold transition">第 1 頁：題目卷</button>
+                    <button type="button" id="tab-preview-a" onclick="switchPreviewPage('a')" class="px-3 py-1 rounded-md text-slate-300 hover:text-white transition">第 2 頁：解答卷</button>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button type="button" id="btn-download-pdf" onclick="downloadPDF()" class="bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-bold px-4 py-1.5 rounded-lg shadow transition flex items-center gap-1.5">
+                    <span>⬇️</span> 下載 PDF 檔案
+                </button>
+                <button type="button" onclick="closePrintPreview(); window.print();" class="bg-indigo-500 hover:bg-indigo-600 text-white text-sm font-semibold px-3.5 py-1.5 rounded-lg shadow transition flex items-center gap-1.5">
+                    <span>🖨️</span> 呼叫印表機
+                </button>
+                <button type="button" onclick="closePrintPreview()" class="bg-slate-600 hover:bg-slate-500 text-white text-sm font-medium px-3 py-1.5 rounded-lg transition">
+                    關閉
+                </button>
+            </div>
+        </div>
+
+        <div id="preview-scroll-area" class="flex-1 overflow-auto p-4 md:p-6 flex justify-center items-start">
+            <div id="preview-scale-wrapper" class="flex justify-center">
+                <div id="preview-sheet-host" class="shadow-2xl bg-white origin-top"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 專屬版權宣告頁尾 (列印時隱藏，乾淨單行設計) -->
+    <div class="no-print text-center text-gray-400 text-sm mt-4 mb-4 tracking-wider">
+        &copy; 谷宗芸老師設計 / AI 輔助生成
+    </div>
+
+    <!-- =========================================================
+         主應用程式邏輯 (JavaScript)
+         ========================================================= -->
+    <script>
+        (function () {
+            'use strict';
+
+            const TOTAL_QUESTIONS_WEB = 20;
+            let questionsData = [];
+            let activeMenuIndex = null;
+            let focusedQuestionIndex = null;
+            let showWebAnswers = false;
+            let previewPage = 'q'; // 'q' | 'a'
+            let toastTimer = null;
+
+            /* ---------------------------------------------------------
+               1. 基礎數學與隨機工具函式
+               --------------------------------------------------------- */
+            function getRandomInt(min, max) {
+                return Math.floor(Math.random() * (max - min + 1)) + min;
+            }
+
+            function pick(arr) {
+                return arr[Math.floor(Math.random() * arr.length)];
+            }
+
+            function shuffleArray(arr) {
+                const copy = arr.slice();
+                for (let i = copy.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [copy[i], copy[j]] = [copy[j], copy[i]];
+                }
+                return copy;
+            }
+
+            // 格式化數字以避免浮點數精度誤差（例如 5.670000000000001 -> "5.67"）
+            function fmtNum(n) {
+                return String(Math.round(n * 10000) / 10000);
+            }
+
+            // 精確比較兩個數值（放大 100000 倍取整數比對）
+            function compareExact(a, b) {
+                const ia = Math.round(a * 100000);
+                const ib = Math.round(b * 100000);
+                if (ia > ib) return '＞';
+                if (ia < ib) return '＜';
+                return '＝';
+            }
+
+            function showToast(msg, type = 'info') {
+                const box = document.getElementById('toast-box');
+                box.textContent = msg;
+                box.className = 'no-print fixed top-4 left-1/2 -translate-x-1/2 z-[80] px-4 py-2 rounded-xl shadow-lg text-sm font-medium text-white transition-all';
+                if (type === 'success') box.classList.add('bg-emerald-600');
+                else if (type === 'error') box.classList.add('bg-rose-600');
+                else box.classList.add('bg-slate-800');
+                box.classList.remove('hidden');
+
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => box.classList.add('hidden'), 2600);
+            }
+
+            // 產生直式分數 HTML（進階題型使用）
+            function buildFractionHtml(num, den, mode) {
+                const fracCls = mode === 'web' ? 'web-fraction-text' : 'print-fraction-text';
+                const wholeCls = mode === 'web' ? 'web-whole-text' : 'print-whole-text';
+                if (num % den === 0) {
+                    return `<span class="${wholeCls} font-semibold">${num / den}</span>`;
+                }
+                if (num < den) {
+                    return `<span class="fraction ${fracCls}"><span class="num">${num}</span><span class="den">${den}</span></span>`;
+                }
+                const whole = Math.floor(num / den);
+                const rem = num % den;
+                return `<span class="mixed-number"><span class="whole-number ${wholeCls}">${whole}</span><span class="fraction ${fracCls}"><span class="num">${rem}</span><span class="den">${den}</span></span></span>`;
+            }
+
+            /* ---------------------------------------------------------
+               2. 五大類比大小題目生成器（完全對應範例圖檔並擴充變化）
+               --------------------------------------------------------- */
+            const generators = {
+                // 【類型一】小數直接比大小（對應範例圖 (1) 39.01 vs 39.1、(6) 8.5 vs 1.85、(7) 21.05 vs 21.5）
+                decimal_only() {
+                    const sub = getRandomInt(1, 4);
+                    let leftStr, rightStr, leftVal, rightVal, explain;
+
+                    if (sub === 1) {
+                        // 經典十分位補零陷阱：如 39.01 vs 39.1、21.05 vs 21.5
+                        const whole = getRandomInt(2, 48);
+                        const d = getRandomInt(1, 9);
+                        const s1 = `${whole}.0${d}`;
+                        const s2 = `${whole}.${d}`;
+                        const swap = Math.random() > 0.5;
+                        leftStr = swap ? s2 : s1;
+                        rightStr = swap ? s1 : s2;
+                        leftVal = parseFloat(leftStr);
+                        rightVal = parseFloat(rightStr);
+                        explain = `${whole}.0${d} 的十分位是 0，${whole}.${d} 的十分位是 ${d}`;
+                    } else if (sub === 2) {
+                        // 數位對調／整數部分不同陷阱：如 8.5 vs 1.85、4.25 vs 42.5
+                        const a = getRandomInt(2, 9);
+                        let b = getRandomInt(1, 9);
+                        if (a === b) b = (b % 9) + 1;
+                        const c = getRandomInt(1, 9);
+                        const s1 = `${a}.${b}`;
+                        const s2 = `${b}.${a}${c}`;
+                        const swap = Math.random() > 0.5;
+                        leftStr = swap ? s2 : s1;
+                        rightStr = swap ? s1 : s2;
+                        leftVal = parseFloat(leftStr);
+                        rightVal = parseFloat(rightStr);
+                        explain = `先比整數部分：${Math.floor(leftVal)} 和 ${Math.floor(rightVal)}`;
+                    } else if (sub === 3) {
+                        // 小數末尾補 0 相等題：如 7.4 vs 7.40、12.50 vs 12.5
+                        const whole = getRandomInt(1, 35);
+                        const d = getRandomInt(1, 9);
+                        const s1 = `${whole}.${d}`;
+                        const s2 = `${whole}.${d}0`;
+                        const swap = Math.random() > 0.5;
+                        leftStr = swap ? s2 : s1;
+                        rightStr = swap ? s1 : s2;
+                        leftVal = parseFloat(leftStr);
+                        rightVal = parseFloat(rightStr);
+                        explain = `小數末尾的 0 去掉後大小不變`;
+                    } else {
+                        // 同整數部分兩位小數微幅比較：如 15.48 vs 15.52
+                        const whole = getRandomInt(1, 30);
+                        const t1 = getRandomInt(1, 8);
+                        const h1 = getRandomInt(1, 9);
+                        const t2 = t1 + (Math.random() > 0.5 ? 1 : 0);
+                        let h2 = getRandomInt(1, 9);
+                        if (t1 === t2 && h1 === h2) h2 = (h2 % 9) + 1;
+                        leftStr = `${whole}.${t1}${h1}`;
+                        rightStr = `${whole}.${t2}${h2}`;
+                        leftVal = parseFloat(leftStr);
+                        rightVal = parseFloat(rightStr);
+                        explain = `從高位往低位逐位比較`;
+                    }
+
+                    return {
+                        leftWeb: leftStr,
+                        rightWeb: rightStr,
+                        leftPrint: leftStr,
+                        rightPrint: rightStr,
+                        leftVal,
+                        rightVal,
+                        explain
+                    };
+                },
+
+                // 【類型二】計數單位「幾個 0.1 / 0.01」（對應範例圖 (2) 567 個 0.01 vs 56.7、(3) 10 vs 100 個 0.01、(8) 6.6 vs 660 個 0.01）
+                count_units() {
+                    const sub = getRandomInt(1, 4);
+                    let exprText, numText, exprVal, numVal, explain;
+
+                    if (sub === 1) {
+                        // 相等題（末尾有 0 或標準換算）：如 6.6 vs 660 個 0.01、4.5 vs 45 個 0.1
+                        if (Math.random() > 0.4) {
+                            const whole = getRandomInt(1, 9);
+                            const tenth = getRandomInt(1, 9);
+                            const count = whole * 100 + tenth * 10; // 例如 660
+                            exprText = `${count} 個 0.01`;
+                            numText = `${whole}.${tenth}`;
+                            exprVal = count * 0.01;
+                            numVal = parseFloat(numText);
+                            explain = `${count} 個 0.01 = ${fmtNum(exprVal)}`;
+                        } else {
+                            const count = getRandomInt(12, 95);
+                            exprText = `${count} 個 0.1`;
+                            exprVal = count * 0.1;
+                            numText = fmtNum(exprVal);
+                            numVal = exprVal;
+                            explain = `${count} 個 0.1 = ${numText}`;
+                        }
+                    } else if (sub === 2) {
+                        // 10 倍小數點錯位陷阱：如 567 個 0.01 (5.67) vs 56.7
+                        const a = getRandomInt(1, 8);
+                        const b = getRandomInt(1, 9);
+                        const c = getRandomInt(1, 9);
+                        const count = a * 100 + b * 10 + c; // 567
+                        exprText = `${count} 個 0.01`;
+                        exprVal = count * 0.01; // 5.67
+                        numText = `${a}${b}.${c}`; // 56.7
+                        numVal = parseFloat(numText);
+                        explain = `${count} 個 0.01 = ${fmtNum(exprVal)}，小於 ${numText}`;
+                    } else if (sub === 3) {
+                        // 整數 vs 100 個 0.01 陷阱：如 10 vs 100 個 0.01
+                        const mult = pick([100, 200, 300, 500]);
+                        exprText = `${mult} 個 0.01`;
+                        exprVal = mult * 0.01; // 1, 2, 3, 5
+                        const whole = exprVal * 10; // 10, 20, 30, 50
+                        numText = `${whole}`;
+                        numVal = whole;
+                        explain = `${mult} 個 0.01 = ${fmtNum(exprVal)}`;
+                    } else {
+                        // 補零位值陷阱：如 308 個 0.01 (3.08) vs 3.8
+                        const a = getRandomInt(1, 9);
+                        const c = getRandomInt(1, 9);
+                        const count = a * 100 + c; // 308
+                        exprText = `${count} 個 0.01`;
+                        exprVal = count * 0.01; // 3.08
+                        numText = `${a}.${c}`; // 3.8
+                        numVal = parseFloat(numText);
+                        explain = `${count} 個 0.01 = ${fmtNum(exprVal)}`;
+                    }
+
+                    const swap = Math.random() > 0.5;
+                    return {
+                        leftWeb: swap ? numText : exprText,
+                        rightWeb: swap ? exprText : numText,
+                        leftPrint: swap ? numText : exprText,
+                        rightPrint: swap ? exprText : numText,
+                        leftVal: swap ? numVal : exprVal,
+                        rightVal: swap ? exprVal : numVal,
+                        explain
+                    };
+                },
+
+                // 【類型三】位值組合「幾個 1、幾個 0.1 和幾個 0.01」（對應範例圖 (4) 6 個 0.1 和 7 個 0.01 vs 0.67）
+                place_compose() {
+                    const sub = getRandomInt(1, 4);
+                    let exprText, numText, exprVal, numVal, explain;
+
+                    if (sub === 1) {
+                        // 完全對應圖(4)：a 個 0.1 和 b 個 0.01 vs 0.ab（相等或少0陷阱）
+                        const a = getRandomInt(1, 9);
+                        const b = getRandomInt(1, 9);
+                        exprText = `${a} 個 0.1 和 ${b} 個 0.01`;
+                        exprVal = a * 0.1 + b * 0.01;
+                        if (Math.random() > 0.45) {
+                            numText = `0.${a}${b}`;
+                            numVal = exprVal;
+                        } else {
+                            // 故意把十分位寫成 0 或進位成整數（如 0.67 vs 6.7）
+                            numText = Math.random() > 0.5 ? `${a}.${b}` : `0.${a}0${b}`;
+                            numVal = parseFloat(numText);
+                        }
+                        explain = `${exprText} = ${fmtNum(exprVal)}`;
+                    } else if (sub === 2) {
+                        // 缺少十分位的陷阱：a 個 1 和 b 個 0.01 (= a.0b) vs a.b
+                        const a = getRandomInt(1, 9);
+                        const b = getRandomInt(1, 9);
+                        exprText = `${a} 個 1 和 ${b} 個 0.01`;
+                        exprVal = a + b * 0.01;
+                        if (Math.random() > 0.5) {
+                            numText = `${a}.${b}`; // 陷阱：學生易誤以為 3 個 1 和 5 個 0.01 是 3.5
+                            numVal = parseFloat(numText);
+                        } else {
+                            numText = `${a}.0${b}`;
+                            numVal = exprVal;
+                        }
+                        explain = `${exprText} = ${fmtNum(exprVal)}`;
+                    } else if (sub === 3) {
+                        // 滿 10 進位組合：如 12 個 0.1 和 5 個 0.01 (= 1.25) vs 1.25 或 12.5
+                        const tens = getRandomInt(11, 25);
+                        const hundredths = getRandomInt(1, 9);
+                        exprText = `${tens} 個 0.1 和 ${hundredths} 個 0.01`;
+                        exprVal = tens * 0.1 + hundredths * 0.01;
+                        if (Math.random() > 0.45) {
+                            numText = fmtNum(exprVal);
+                            numVal = exprVal;
+                        } else {
+                            numText = `${tens}.${hundredths}`;
+                            numVal = parseFloat(numText);
+                        }
+                        explain = `${exprText} = ${fmtNum(exprVal)}`;
+                    } else {
+                        // 完整三位組合：a 個 1、b 個 0.1 和 c 個 0.01
+                        const a = getRandomInt(1, 8);
+                        const b = getRandomInt(1, 9);
+                        const c = getRandomInt(1, 9);
+                        exprText = `${a} 個 1、${b} 個 0.1 和 ${c} 個 0.01`;
+                        exprVal = a + b * 0.1 + c * 0.01;
+                        if (Math.random() > 0.5) {
+                            numText = `${a}.${b}${c}`;
+                            numVal = exprVal;
+                        } else {
+                            numText = `${a}.${c}${b}`;
+                            numVal = parseFloat(numText);
+                        }
+                        explain = `${exprText} = ${fmtNum(exprVal)}`;
+                    }
+
+                    const swap = Math.random() > 0.5;
+                    return {
+                        leftWeb: swap ? numText : exprText,
+                        rightWeb: swap ? exprText : numText,
+                        leftPrint: swap ? numText : exprText,
+                        rightPrint: swap ? exprText : numText,
+                        leftVal: swap ? numVal : exprVal,
+                        rightVal: swap ? exprVal : numVal,
+                        explain
+                    };
+                },
+
+                // 【類型四】生活單位換算（對應範例圖 (5) 354 公分 vs 35.4 公尺）
+                unit_convert() {
+                    const unitType = pick(['cm_m', 'mm_cm', 'm_km', 'g_kg', 'ml_l']);
+                    let leftText, rightText, leftVal, rightVal, explain;
+
+                    if (unitType === 'cm_m') {
+                        // 1 公尺 = 100 公分
+                        const sub = getRandomInt(1, 3);
+                        if (sub === 1) {
+                            // 經典 10 倍位數陷阱：354 公分 (3.54 公尺) vs 35.4 公尺
+                            const cm = getRandomInt(125, 895);
+                            if (cm % 10 === 0) return generators.unit_convert();
+                            const m = cm / 10; // 如 35.4
+                            leftText = `${cm} 公分`;
+                            rightText = `${fmtNum(m)} 公尺`;
+                            leftVal = cm;
+                            rightVal = m * 100;
+                            explain = `${cm} 公分 = ${fmtNum(cm / 100)} 公尺`;
+                        } else if (sub === 2) {
+                            // 相等題：205 公分 = 2.05 公尺 或 450 公分 = 4.5 公尺
+                            const cm = Math.random() > 0.5 ? getRandomInt(1, 9) * 100 + getRandomInt(1, 9) : getRandomInt(12, 85) * 10;
+                            const m = cm / 100;
+                            leftText = `${cm} 公分`;
+                            rightText = `${fmtNum(m)} 公尺`;
+                            leftVal = cm;
+                            rightVal = cm;
+                            explain = `1 公尺 = 100 公分，兩邊相等`;
+                        } else {
+                            // 4.8 公尺 (480 公分) vs 48 公分
+                            const m = getRandomInt(12, 65) / 10;
+                            const cm = Math.round(m * 10);
+                            leftText = `${fmtNum(m)} 公尺`;
+                            rightText = `${cm} 公分`;
+                            leftVal = m * 100;
+                            rightVal = cm;
+                            explain = `${fmtNum(m)} 公尺 = ${Math.round(m * 100)} 公分`;
+                        }
+                    } else if (unitType === 'mm_cm') {
+                        // 1 公分 = 10 毫米
+                        const mm = getRandomInt(15, 98);
+                        const isEqual = Math.random() > 0.5;
+                        const cm = isEqual ? mm / 10 : mm / 100;
+                        leftText = `${mm} 毫米`;
+                        rightText = `${fmtNum(cm)} 公分`;
+                        leftVal = mm;
+                        rightVal = cm * 10;
+                        explain = `${mm} 毫米 = ${fmtNum(mm / 10)} 公分`;
+                    } else if (unitType === 'm_km') {
+                        // 1 公里 = 1000 公尺
+                        const m = pick([1250, 2050, 3400, 450, 800, 1500, 3080]);
+                        const isEqual = Math.random() > 0.5;
+                        const km = isEqual ? m / 1000 : m / 100;
+                        leftText = `${m} 公尺`;
+                        rightText = `${fmtNum(km)} 公里`;
+                        leftVal = m;
+                        rightVal = km * 1000;
+                        explain = `${m} 公尺 = ${fmtNum(m / 1000)} 公里`;
+                    } else if (unitType === 'g_kg') {
+                        // 1 公斤 = 1000 公克
+                        const g = pick([1500, 2400, 3050, 450, 750, 1080, 2500]);
+                        const isEqual = Math.random() > 0.5;
+                        const kg = isEqual ? g / 1000 : g / 100;
+                        leftText = `${g} 公克`;
+                        rightText = `${fmtNum(kg)} 公斤`;
+                        leftVal = g;
+                        rightVal = kg * 1000;
+                        explain = `${g} 公克 = ${fmtNum(g / 1000)} 公斤`;
+                    } else {
+                        // 1 公升 = 1000 毫升
+                        const ml = pick([1200, 2500, 3060, 480, 650, 1800, 2050]);
+                        const isEqual = Math.random() > 0.5;
+                        const l = isEqual ? ml / 1000 : ml / 100;
+                        leftText = `${ml} 毫升`;
+                        rightText = `${fmtNum(l)} 公升`;
+                        leftVal = ml;
+                        rightVal = l * 1000;
+                        explain = `${ml} 毫升 = ${fmtNum(ml / 1000)} 公升`;
+                    }
+
+                    const swap = Math.random() > 0.5;
+                    return {
+                        leftWeb: swap ? rightText : leftText,
+                        rightWeb: swap ? leftText : rightText,
+                        leftPrint: swap ? rightText : leftText,
+                        rightPrint: swap ? leftText : rightText,
+                        leftVal: swap ? rightVal : leftVal,
+                        rightVal: swap ? leftVal : rightVal,
+                        explain
+                    };
+                },
+
+                // 【類型五】分數與小數互換比大小（進階練習）
+                frac_dec() {
+                    const presets = [
+                        { num: 1, den: 2, dec: 0.5, exp: '1/2 = 0.5' },
+                        { num: 1, den: 4, dec: 0.25, exp: '1/4 = 0.25' },
+                        { num: 3, den: 4, dec: 0.75, exp: '3/4 = 0.75' },
+                        { num: 1, den: 5, dec: 0.2, exp: '1/5 = 0.2' },
+                        { num: 2, den: 5, dec: 0.4, exp: '2/5 = 0.4' },
+                        { num: 3, den: 5, dec: 0.6, exp: '3/5 = 0.6' },
+                        { num: 4, den: 5, dec: 0.8, exp: '4/5 = 0.8' },
+                        { num: 3, den: 10, dec: 0.3, exp: '3/10 = 0.3' },
+                        { num: 7, den: 10, dec: 0.7, exp: '7/10 = 0.7' },
+                        { num: 13, den: 10, dec: 1.3, exp: '1 又 3/10 = 1.3' },
+                        { num: 25, den: 10, dec: 2.5, exp: '2 又 5/10 = 2.5' },
+                        { num: 105, den: 100, dec: 1.05, exp: '1 又 5/100 = 1.05' }
+                    ];
+                    const item = pick(presets);
+                    const isEqual = Math.random() > 0.45;
+                    let decShow = item.dec;
+
+                    if (!isEqual) {
+                        // 製造小數陷阱（如 3/10 vs 0.03 或 1/4 vs 0.4）
+                        if (item.den === 4 && item.num === 1) decShow = 0.4;
+                        else if (item.den === 2 && item.num === 1) decShow = 0.2;
+                        else if (item.den === 100) decShow = 1.5;
+                        else decShow = Math.round((item.dec + (Math.random() > 0.5 ? 0.1 : -0.1)) * 100) / 100;
+                    }
+
+                    const fracWeb = buildFractionHtml(item.num, item.den, 'web');
+                    const fracPrint = buildFractionHtml(item.num, item.den, 'print');
+                    const decStr = fmtNum(decShow);
+                    const fracVal = item.num / item.den;
+
+                    const swap = Math.random() > 0.5;
+                    return {
+                        leftWeb: swap ? decStr : fracWeb,
+                        rightWeb: swap ? fracWeb : decStr,
+                        leftPrint: swap ? decStr : fracPrint,
+                        rightPrint: swap ? fracPrint : decStr,
+                        leftVal: swap ? decShow : fracVal,
+                        rightVal: swap ? fracVal : decShow,
+                        explain: item.exp
+                    };
+                }
+            };
+
+            /* ---------------------------------------------------------
+               3. 產生完整題組（避免相鄰題目重複）
+               --------------------------------------------------------- */
+            function generateQuestions() {
+                const topic = document.getElementById('topic-select').value;
+                const totalNeeded = 20;
+                const generated = [];
+                const seenSignatures = new Set();
+
+                let poolKeys = [];
+                if (topic === 'sample_all') {
+                    // 依範例圖比例均衡配置：小數比較、幾個0.01、位值組合、生活單位換算
+                    poolKeys = ['decimal_only', 'count_units', 'place_compose', 'unit_convert'];
+                } else if (topic === 'all_with_frac') {
+                    poolKeys = ['decimal_only', 'count_units', 'place_compose', 'unit_convert', 'frac_dec'];
+                } else {
+                    poolKeys = [topic];
+                }
+
+                let safety = 0;
+                while (generated.length < totalNeeded && safety < 400) {
+                    safety++;
+                    const key = poolKeys[generated.length % poolKeys.length];
+                    const q = generators[key]();
+                    const sig = `${q.leftPrint}|${q.rightPrint}`;
+                    if (seenSignatures.has(sig)) continue;
+                    seenSignatures.add(sig);
+
+                    q.correctSym = compareExact(q.leftVal, q.rightVal);
+                    q.userAnswer = null;
+                    generated.push(q);
+                }
+
+                // 隨機打亂題目順序，讓考卷更自然
+                questionsData = shuffleArray(generated);
+
+                document.getElementById('score-badge').classList.add('hidden');
+                renderWebQuestions();
+                renderPrintSheets();
+            }
+
+            /* ---------------------------------------------------------
+               4. 渲染網頁互動版 (20 題)
+               --------------------------------------------------------- */
+            function renderWebQuestions() {
+                const container = document.getElementById('web-questions-list');
+                container.innerHTML = '';
+
+                questionsData.slice(0, TOTAL_QUESTIONS_WEB).forEach((q, idx) => {
+                    const row = document.createElement('div');
+                    row.tabIndex = 0;
+                    row.className = 'flex items-center justify-between bg-slate-50/80 hover:bg-white focus:bg-blue-50/40 focus:outline-none focus:ring-2 focus:ring-blue-400 px-3 py-2.5 rounded-xl border border-slate-200 transition relative shadow-2xs';
+                    row.dataset.index = idx;
+
+                    row.addEventListener('focus', () => {
+                        focusedQuestionIndex = idx;
+                    });
+
+                    const ansHintHtml = showWebAnswers
+                        ? `<span class="ml-2 text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded">${q.correctSym}</span>`
+                        : '';
+
+                    row.innerHTML = `
+                        <div class="flex items-center gap-2 flex-1 min-w-0 pr-7">
+                            <span class="text-slate-500 font-bold text-sm shrink-0">(${idx + 1})</span>
+                            <div class="flex items-center flex-wrap gap-y-1 text-slate-900 font-medium text-base">
+                                <span class="whitespace-nowrap">${q.leftWeb}</span>
+                                <div class="relative mx-1.5 inline-block">
+                                    <button type="button" id="web-bracket-${idx}" class="bracket-btn text-base" aria-label="第 ${idx + 1} 題作答框">（　）</button>
+                                    <div class="symbol-menu" id="web-menu-${idx}">
+                                        <button type="button" class="menu-btn" data-sym="＜">＜</button>
+                                        <button type="button" class="menu-btn" data-sym="＝">＝</button>
+                                        <button type="button" class="menu-btn" data-sym="＞">＞</button>
+                                    </div>
+                                </div>
+                                <span class="whitespace-nowrap">${q.rightWeb}</span>
+                                ${ansHintHtml}
+                            </div>
+                        </div>
+                        <span id="web-result-${idx}" class="absolute right-3 top-1/2 -translate-y-1/2 text-base font-bold pointer-events-none"></span>
+                    `;
+
+                    // 恢復已作答狀態（若切換顯示解答時保留學生輸入）
+                    container.appendChild(row);
+                    if (q.userAnswer) {
+                        const bracket = document.getElementById(`web-bracket-${idx}`);
+                        bracket.innerHTML = `（<span class="mx-0.5 text-blue-700">${q.userAnswer}</span>）`;
+                        bracket.classList.add('answered');
+                    }
+                });
+
+                closeAllMenus();
+            }
+
+            // 事件代理：處理括號點擊與符號選擇
+            document.getElementById('web-questions-list').addEventListener('click', (e) => {
+                const menuBtn = e.target.closest('.menu-btn');
+                if (menuBtn) {
+                    e.stopPropagation();
+                    const menu = menuBtn.closest('.symbol-menu');
+                    const idx = parseInt(menu.id.replace('web-menu-', ''), 10);
+                    selectSymbol(idx, menuBtn.dataset.sym);
+                    return;
+                }
+
+                const bracketBtn = e.target.closest('.bracket-btn');
+                if (bracketBtn) {
+                    e.stopPropagation();
+                    const idx = parseInt(bracketBtn.id.replace('web-bracket-', ''), 10);
+                    focusedQuestionIndex = idx;
+                    toggleMenu(idx);
+                }
+            });
+
+            function toggleMenu(idx) {
+                const menu = document.getElementById(`web-menu-${idx}`);
+                if (!menu) return;
+
+                if (activeMenuIndex !== null && activeMenuIndex !== idx) {
+                    const prev = document.getElementById(`web-menu-${activeMenuIndex}`);
+                    if (prev) prev.classList.remove('show');
+                }
+
+                const willShow = !menu.classList.contains('show');
+                menu.classList.toggle('show', willShow);
+                activeMenuIndex = willShow ? idx : null;
+            }
+
+            function closeAllMenus() {
+                if (activeMenuIndex !== null) {
+                    const prev = document.getElementById(`web-menu-${activeMenuIndex}`);
+                    if (prev) prev.classList.remove('show');
+                    activeMenuIndex = null;
+                }
+            }
+
+            function selectSymbol(idx, symbol) {
+                questionsData[idx].userAnswer = symbol;
+                const bracket = document.getElementById(`web-bracket-${idx}`);
+                const resultSpan = document.getElementById(`web-result-${idx}`);
+
+                if (bracket) {
+                    bracket.innerHTML = `（<span class="mx-0.5 text-blue-700">${symbol}</span>）`;
+                    bracket.className = 'bracket-btn answered text-base';
+                }
+                if (resultSpan) {
+                    resultSpan.innerHTML = '';
+                }
+                closeAllMenus();
+            }
+
+            // 支援鍵盤直接按 < = > 作答
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    closeAllMenus();
+                    closePrintPreview();
+                    return;
+                }
+                const targetIdx = activeMenuIndex !== null ? activeMenuIndex : focusedQuestionIndex;
+                if (targetIdx === null || targetIdx < 0 || targetIdx >= TOTAL_QUESTIONS_WEB) return;
+
+                if (e.key === '<' || e.key === ',') {
+                    selectSymbol(targetIdx, '＜');
+                } else if (e.key === '=' || e.key === '.') {
+                    selectSymbol(targetIdx, '＝');
+                } else if (e.key === '>') {
+                    selectSymbol(targetIdx, '＞');
+                }
+            });
+
+            document.addEventListener('click', closeAllMenus);
+
+            /* ---------------------------------------------------------
+               5. 批改與網頁解答切換
+               --------------------------------------------------------- */
+            function checkAllAnswers() {
+                closeAllMenus();
+                let correctCount = 0;
+
+                for (let i = 0; i < TOTAL_QUESTIONS_WEB; i++) {
+                    const q = questionsData[i];
+                    const bracket = document.getElementById(`web-bracket-${i}`);
+                    const resultSpan = document.getElementById(`web-result-${i}`);
+                    if (!bracket || !resultSpan) continue;
+
+                    if (!q.userAnswer) {
+                        bracket.style.animation = 'none';
+                        setTimeout(() => { bracket.style.animation = 'shake 0.3s'; }, 10);
+                        bracket.className = 'bracket-btn is-wrong text-base';
+                        bracket.innerHTML = `（<span class="mx-0.5 text-emerald-700 font-bold">${q.correctSym}</span>）`;
+                        resultSpan.innerHTML = '<span class="text-rose-500">✘</span>';
+                        continue;
+                    }
+
+                    if (q.userAnswer === q.correctSym) {
+                        correctCount++;
+                        bracket.className = 'bracket-btn is-correct text-base';
+                        bracket.innerHTML = `（<span class="mx-0.5 font-bold">${q.userAnswer}</span>）`;
+                        resultSpan.innerHTML = '<span class="text-emerald-600">✔</span>';
+                    } else {
+                        bracket.className = 'bracket-btn is-wrong text-base';
+                        bracket.innerHTML = `（<span class="line-through text-rose-400 text-xs mr-0.5">${q.userAnswer}</span><span class="text-emerald-700 font-bold">${q.correctSym}</span>）`;
+                        resultSpan.innerHTML = '<span class="text-rose-500">✘</span>';
+                    }
+                }
+
+                const badge = document.getElementById('score-badge');
+                const score = correctCount * 5;
+                badge.textContent = `答對 ${correctCount} / ${TOTAL_QUESTIONS_WEB} 題（得分：${score} 分）`;
+                badge.classList.remove('hidden');
+
+                if (correctCount === TOTAL_QUESTIONS_WEB) {
+                    showToast('🎉 太棒了！全部 20 題完全正確（100 分）！', 'success');
+                } else {
+                    showToast(`批改完成：答對 ${correctCount} 題，紅色 ✘ 的題目可以再看看位值或單位喔！`, 'info');
+                }
+            }
+
+            function toggleWebAnswers() {
+                showWebAnswers = !showWebAnswers;
+                document.getElementById('web-ans-label').textContent = showWebAnswers ? '隱藏網頁解答' : '顯示網頁解答';
+                renderWebQuestions();
+            }
+
+            /* ---------------------------------------------------------
+               6. 渲染 A4 橫向左右雙拼考卷（第 1 頁題目 + 第 2 頁解答）
+               --------------------------------------------------------- */
+            function buildHalfSheetHtml(list, isAnswerSheet, isLeftHalf) {
+                const count = list.length;
+                const pointsPerQ = count === 16 ? '每題 6 分' : '每題 5 分，共 100 分';
+                const ansTag = isAnswerSheet ? '<span style="color:#dc2626; margin-left:4px;">【解答卷】</span>' : '';
+                const sizeCls = count === 16 ? 'is-large-16' : '';
+
+                const cellsHtml = list.map((q, idx) => {
+                    const innerBracket = isAnswerSheet
+                        ? `（<span class="print-ans-symbol">${q.correctSym}</span>）`
+                        : `（　）`;
+
+                    return `
+                        <div class="print-cell ${sizeCls}">
+                            <span class="print-num">(${idx + 1})</span>
+                            <span class="print-expr-wrap">
+                                <span>${q.leftPrint}</span>
+                                <span class="print-bracket">${innerBracket}</span>
+                                <span>${q.rightPrint}</span>
+                            </span>
+                        </div>
+                    `;
+                }).join('');
+
+                const cutIcons = isLeftHalf
+                    ? `<span class="cut-icon-top">✂</span><span class="cut-icon-bottom">✂</span>`
+                    : '';
+
+                return `
+                    <div class="print-half ${isLeftHalf ? 'print-divider' : ''}">
+                        ${cutIcons}
+                        <div class="print-header">
+                            <div class="print-title-row">
+                                <div class="print-title">比比看，在（　）裡填入 ＜、＝ 或 ＞。${ansTag}</div>
+                                <div class="print-score-hint">${pointsPerQ}</div>
+                            </div>
+                            <div class="print-meta-row">
+                                <span>＿＿年＿＿班　姓名：＿＿＿＿＿＿</span>
+                                <span>家長簽名：＿＿＿＿＿＿</span>
+                                <span>得分：＿＿＿</span>
+                            </div>
+                        </div>
+                        <div class="print-grid">
+                            ${cellsHtml}
+                        </div>
+                    </div>
+                `;
+            }
+
+            function renderPrintSheets() {
+                const count = parseInt(document.getElementById('print-count-select').value, 10) || 16;
+                const sliceList = questionsData.slice(0, count);
+
+                const qSheet = document.getElementById('print-sheet-questions');
+                const aSheet = document.getElementById('print-sheet-answers');
+
+                qSheet.innerHTML = buildHalfSheetHtml(sliceList, false, true) + buildHalfSheetHtml(sliceList, false, false);
+                aSheet.innerHTML = buildHalfSheetHtml(sliceList, true, true) + buildHalfSheetHtml(sliceList, true, false);
+
+                syncAnswerSheetOption();
+
+                // 若預覽視窗正開啟中，同步更新預覽畫面
+                const modal = document.getElementById('pdf-preview-modal');
+                if (modal && !modal.classList.contains('hidden')) {
+                    renderPreviewModalSheet();
+                }
+            }
+
+            function syncAnswerSheetOption() {
+                const includeAns = document.getElementById('chk-include-ans').checked;
+                document.body.classList.toggle('no-print-answer', !includeAns);
+            }
+
+            /* ---------------------------------------------------------
+               7. 預覽紙本與直接匯出 PDF（單一檔案含題目頁＋解答頁）
+               --------------------------------------------------------- */
+            function openPrintPreview() {
+                closeAllMenus();
+                previewPage = 'q';
+                const modal = document.getElementById('pdf-preview-modal');
+                modal.classList.remove('hidden');
+                document.body.style.overflow = 'hidden';
+                renderPreviewModalSheet();
+            }
+
+            function closePrintPreview() {
+                const modal = document.getElementById('pdf-preview-modal');
+                modal.classList.add('hidden');
+                document.body.style.overflow = '';
+            }
+
+            function switchPreviewPage(page) {
+                previewPage = page;
+                renderPreviewModalSheet();
+            }
+
+            function renderPreviewModalSheet() {
+                const tabQ = document.getElementById('tab-preview-q');
+                const tabA = document.getElementById('tab-preview-a');
+
+                if (previewPage === 'q') {
+                    tabQ.className = 'px-3 py-1 rounded-md bg-blue-600 text-white font-bold transition';
+                    tabA.className = 'px-3 py-1 rounded-md text-slate-300 hover:text-white transition';
+                } else {
+                    tabA.className = 'px-3 py-1 rounded-md bg-rose-600 text-white font-bold transition';
+                    tabQ.className = 'px-3 py-1 rounded-md text-slate-300 hover:text-white transition';
+                }
+
+                const source = document.getElementById(previewPage === 'q' ? 'print-sheet-questions' : 'print-sheet-answers');
+                const host = document.getElementById('preview-sheet-host');
+                host.innerHTML = source.innerHTML;
+                host.className = 'a4-landscape-sheet shadow-2xl bg-white origin-top';
+
+                fitPreviewScale();
+            }
+
+            function fitPreviewScale() {
+                const area = document.getElementById('preview-scroll-area');
+                const host = document.getElementById('preview-sheet-host');
+                const wrapper = document.getElementById('preview-scale-wrapper');
+                if (!area || !host || !wrapper) return;
+
+                const availW = area.clientWidth - 36;
+                const sheetW = 1122; // 297mm at 96dpi
+                const sheetH = 790;  // 209mm at 96dpi
+                const scale = Math.min(1, Math.max(0.32, availW / sheetW));
+
+                host.style.transform = `scale(${scale})`;
+                wrapper.style.width = `${Math.ceil(sheetW * scale)}px`;
+                wrapper.style.height = `${Math.ceil(sheetH * scale)}px`;
+            }
+
+            window.addEventListener('resize', () => {
+                const modal = document.getElementById('pdf-preview-modal');
+                if (modal && !modal.classList.contains('hidden')) {
+                    fitPreviewScale();
+                }
+            });
+
+            function downloadPDF() {
+                const btn = document.getElementById('btn-download-pdf');
+                const includeAns = document.getElementById('chk-include-ans').checked;
+                btn.disabled = true;
+                btn.classList.add('opacity-60');
+                showToast(includeAns ? '正在產生 2 頁 PDF（第 1 頁題目＋第 2 頁解答）...' : '正在產生題目卷 PDF...', 'info');
+
+                // 建立離屏專用的 A4 橫向容器以確保匯出比例精準無誤
+                const exportWrap = document.createElement('div');
+                exportWrap.style.width = '297mm';
+                exportWrap.style.background = '#ffffff';
+
+                const qClone = document.getElementById('print-sheet-questions').cloneNode(true);
+                exportWrap.appendChild(qClone);
+
+                if (includeAns) {
+                    const aClone = document.getElementById('print-sheet-answers').cloneNode(true);
+                    aClone.style.pageBreakBefore = 'always';
+                    aClone.style.breakBefore = 'page';
+                    exportWrap.appendChild(aClone);
+                }
+
+                const opt = {
+                    margin: 0,
+                    filename: includeAns ? '小數與單位比大小_題目與解答.pdf' : '小數與單位比大小_題目卷.pdf',
+                    image: { type: 'jpeg', quality: 0.98 },
+                    html2canvas: { scale: 2.2, useCORS: true, logging: false },
+                    jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' },
+                    pagebreak: { mode: ['css', 'legacy'] }
+                };
+
+                html2pdf().set(opt).from(exportWrap).save().then(() => {
+                    btn.disabled = false;
+                    btn.classList.remove('opacity-60');
+                    showToast('PDF 匯出完成！', 'success');
+                }).catch((err) => {
+                    console.error('PDF 匯出失敗：', err);
+                    btn.disabled = false;
+                    btn.classList.remove('opacity-60');
+                    showToast('PDF 匯出遇到問題，建議改用「呼叫印表機 → 另存為 PDF」。', 'error');
+                });
+            }
+
+            // 暴露必要函式給 HTML inline 事件呼叫
+            window.generateQuestions = generateQuestions;
+            window.checkAllAnswers = checkAllAnswers;
+            window.toggleWebAnswers = toggleWebAnswers;
+            window.openPrintPreview = openPrintPreview;
+            window.closePrintPreview = closePrintPreview;
+            window.switchPreviewPage = switchPreviewPage;
+            window.downloadPDF = downloadPDF;
+            window.renderPrintSheets = renderPrintSheets;
+            window.syncAnswerSheetOption = syncAnswerSheetOption;
+
+            // 頁面載入後立即出題
+            window.addEventListener('DOMContentLoaded', generateQuestions);
+        })();
+    </script>
+</body>
+</html>
