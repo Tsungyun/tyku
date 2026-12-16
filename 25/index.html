@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>兩步驟四則運算應用題產生器</title>
+    <title>兩步驟四則運算應用題產生器（含看圖列式與雙解法）</title>
     <!-- 引入 Tailwind CSS 用於快速版面設計與樣式 -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- 引入 html2pdf.js 函式庫用於匯出 PDF -->
@@ -44,6 +44,45 @@
             line-height: 1.55;
             flex-shrink: 0;
             min-width: 1.35rem;
+        }
+
+        /* 看圖列式題目中的色塊指示符號 */
+        .inline-bar-chip {
+            display: inline-block;
+            width: 2.1rem;
+            height: 0.95rem;
+            vertical-align: -0.15rem;
+            border-radius: 2px;
+            margin: 0 3px;
+        }
+        .chip-purple {
+            background-color: #ddd6fe;
+            border: 1.5px solid #6d28d9;
+        }
+        .chip-rose {
+            background-color: #ffe4e6;
+            border: 1.5px solid #e11d48;
+        }
+        .chip-teal {
+            background-color: #ccfbf1;
+            border: 1.5px solid #0d9488;
+        }
+
+        /* 線段圖／色條圖容器 */
+        .diagram-wrapper {
+            margin-top: 6px;
+            margin-bottom: 2px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            width: 100%;
+        }
+        .diagram-wrapper svg {
+            width: 100%;
+            max-width: 310px;
+            height: auto;
+            max-height: 76px;
+            overflow: visible;
         }
 
         /* 網頁預覽模式 */
@@ -136,7 +175,6 @@
             flex-direction: column !important;
             width: 100%;
             height: 100%;
-            /* 縮小安全邊界，同時保留足夠列印餘白不超出 A4 */
             padding: 5.5mm 6.5mm !important;
         }
         .pdf-mode .half-page {
@@ -201,15 +239,24 @@
         }
         /* PDF 題號與題目字體放大、清晰易讀 */
         .pdf-mode .q-num {
-            font-size: 1.08rem !important;
-            line-height: 1.38 !important;
+            font-size: 1.05rem !important;
+            line-height: 1.35 !important;
             min-width: 1.45rem !important;
             color: #000000 !important;
         }
         .pdf-mode .q-text {
-            font-size: 1.08rem !important;
-            line-height: 1.38 !important;
+            font-size: 1.05rem !important;
+            line-height: 1.35 !important;
             color: #111827 !important;
+        }
+        /* PDF 模式下的圖示高度控制，確保不擠壓手寫空間 */
+        .pdf-mode .diagram-wrapper {
+            margin-top: 2px !important;
+            margin-bottom: 1px !important;
+        }
+        .pdf-mode .diagram-wrapper svg {
+            max-width: 240px !important;
+            max-height: 14.5mm !important;
         }
         /* PDF 作答區：提示字縮小、行距與書寫空間拉大 */
         .pdf-mode .pdf-blank-steps {
@@ -217,37 +264,37 @@
             flex-direction: column !important;
             justify-content: space-between !important;
             flex-grow: 1 !important;
-            margin-top: 6px !important;
+            margin-top: 4px !important;
             padding-top: 2px !important;
-            font-size: 0.78rem !important;
+            font-size: 0.76rem !important;
             color: #4b5563 !important;
-            line-height: 1.2 !important;
+            line-height: 1.18 !important;
         }
         .pdf-mode .pdf-step-row {
             flex: 1;
             display: flex;
             align-items: flex-start;
-            padding-top: 2px;
-            min-height: 11mm;
+            padding-top: 1px;
+            min-height: 9mm;
         }
         .pdf-mode .pdf-combined-row {
-            flex: 1.2;
+            flex: 1.15;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
-            padding-top: 2px;
-            min-height: 13mm;
+            padding-top: 1px;
+            min-height: 11mm;
         }
         .pdf-mode .pdf-ans-line {
             text-align: right;
             padding-right: 4px;
-            padding-top: 2px;
-            font-size: 0.82rem !important;
+            padding-top: 1px;
+            font-size: 0.8rem !important;
             color: #1f2937 !important;
             font-weight: 500;
         }
 
-        /* 解答卷專用樣式（白底黑灰字節省墨水） */
+        /* 解答卷專用樣式（白底黑灰字節省墨水，並支援雙解法排版） */
         .pdf-mode.is-answer-sheet .pdf-blank-steps {
             display: none !important;
         }
@@ -259,10 +306,15 @@
             background-color: #ffffff !important;
             border: 1px solid #9ca3af !important;
             color: #111827 !important;
-            padding: 6px 9px !important;
-            margin-top: 6px !important;
-            font-size: 0.9rem !important;
-            line-height: 1.6 !important;
+            padding: 4px 7px !important;
+            margin-top: 4px !important;
+            font-size: 0.84rem !important;
+            line-height: 1.45 !important;
+        }
+        .pdf-mode.is-answer-sheet .answer-content.has-alt-solution {
+            font-size: 0.74rem !important;
+            line-height: 1.28 !important;
+            padding: 3px 6px !important;
         }
         .pdf-mode.is-answer-sheet .answer-content span {
             color: #374151 !important;
@@ -303,9 +355,10 @@
             <div class="flex items-center gap-2">
                 <label for="difficulty" class="font-medium text-gray-700 text-sm whitespace-nowrap">選擇題型：</label>
                 <select id="difficulty" onchange="generateQuestions()" class="form-select block pl-2 pr-8 py-1.5 text-sm border-gray-300 focus:outline-none focus:ring-orange-500 focus:border-orange-500 rounded-md border shadow-sm">
-                    <option value="all">綜合題型（加減乘除全包含・均衡出題）</option>
+                    <option value="all">綜合題型（加減乘除＋看圖列式全包含）</option>
+                    <option value="bar_diagram">看圖列式（線段圖／色條圖兩步驟・雙解法）</option>
                     <option value="add_sub">加減兩步驟（連加、連減、加減混合）</option>
-                    <option value="mul_div">乘除兩步驟（連乘、連除、乘除混合）</option>
+                    <option value="mul_div">乘除兩步驟（連乘、連除、乘除混合・雙解法）</option>
                     <option value="brackets">四則混合（需要括號：先加減、後乘除）</option>
                     <option value="no_brackets">四則混合（不需括號：先乘除、後加減）</option>
                 </select>
@@ -357,7 +410,7 @@
         </div>
         <!-- 簡短操作提示 -->
         <div class="mt-2 pt-2 border-t border-gray-100 flex flex-wrap items-center justify-between text-xs text-gray-500 gap-2">
-            <span>💡 <b>互動練習提示：</b>點選每題的「先算」、「再算」或「合併成一個算式」方框，即可叫出底部迷你小鍵盤直接點選數字與符號列式！點選右上角按鈕可先預覽 A4 版面再下載 PDF。</span>
+            <span>💡 <b>互動與雙解法提示：</b>點選每題的「先算」、「再算」或「合併成一個算式」方框即可叫出小鍵盤列式；本系統支援<b>兩種合理算法（雙解答）</b>，只要符合任一種正確邏輯皆會判對！</span>
             <span id="score-badge" class="hidden font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full"></span>
         </div>
     </div>
@@ -534,14 +587,252 @@
             else box.classList.add('bg-slate-800');
             box.classList.remove('hidden');
             clearTimeout(window._toastTimer);
-            window._toastTimer = setTimeout(() => box.classList.add('hidden'), 2600);
+            window._toastTimer = setTimeout(() => box.classList.add('hidden'), 2800);
         }
 
-        // ================= 兩步驟四則運算題庫（涵蓋加減、乘除與四則混合所有型別） =================
-        // category: 'add_sub' | 'mul_div' | 'brackets' | 'no_brackets'
+        // ================= 兩條等長色條比較 SVG 產生器（對應圖檔題②） =================
+        function buildEqualBarsSvg({ topSegs, bottomSegs, unitLabel, bottomFill = '#ddd6fe', bottomStroke = '#6d28d9' }) {
+            const x0 = 14;
+            const totalW = 252;
+            const topY = 6;
+            const botY = 30;
+            const barH = 18;
+            const topSegW = totalW / topSegs;
+            const botSegW = totalW / bottomSegs;
+
+            let topLines = '';
+            for (let i = 1; i < topSegs; i++) {
+                const x = (x0 + i * topSegW).toFixed(2);
+                topLines += `<line x1="${x}" y1="${topY}" x2="${x}" y2="${topY + barH}" stroke="#d97706" stroke-width="1.2" />`;
+            }
+
+            let botLines = '';
+            for (let i = 1; i < bottomSegs; i++) {
+                const x = (x0 + i * botSegW).toFixed(2);
+                botLines += `<line x1="${x}" y1="${botY}" x2="${x}" y2="${botY + barH}" stroke="${bottomStroke}" stroke-width="1.2" />`;
+            }
+
+            const topLabelX = (x0 + topSegW / 2).toFixed(2);
+            const botLabelX = (x0 + botSegW / 2).toFixed(2);
+            const topFontSize = unitLabel.length >= 4 ? '10.5' : '11.5';
+
+            return `
+                <svg viewBox="0 0 280 54" xmlns="http://www.w3.org/2000/svg" aria-label="等長雙色條比較線段圖">
+                    <!-- 左右兩端垂直對齊虛線 -->
+                    <line x1="${x0}" y1="1" x2="${x0}" y2="53" stroke="#64748b" stroke-width="1.1" stroke-dasharray="3,2.5" />
+                    <line x1="${x0 + totalW}" y1="1" x2="${x0 + totalW}" y2="53" stroke="#64748b" stroke-width="1.1" stroke-dasharray="3,2.5" />
+
+                    <!-- 上方已知單位長色條 -->
+                    <rect x="${x0}" y="${topY}" width="${totalW}" height="${barH}" fill="#fef3c7" stroke="#d97706" stroke-width="1.3" />
+                    ${topLines}
+                    <text x="${topLabelX}" y="${topY + 13}" text-anchor="middle" font-size="${topFontSize}" font-weight="700" fill="#1e293b">${unitLabel}</text>
+
+                    <!-- 下方未知單位長色條 -->
+                    <rect x="${x0}" y="${botY}" width="${totalW}" height="${barH}" fill="${bottomFill}" stroke="${bottomStroke}" stroke-width="1.3" />
+                    ${botLines}
+                    <text x="${botLabelX}" y="${botY + 13}" text-anchor="middle" font-size="12" font-weight="700" fill="#1e293b">?</text>
+                </svg>
+            `;
+        }
+
+        // ================= 單條總長弧線＋部分幾段弧線 SVG 產生器（對應圖檔題③） =================
+        function buildTotalToPartSvg({ totalSegs, partSegs, totalLabel, barFill = '#ffe4e6', barStroke = '#e11d48' }) {
+            const x0 = 14;
+            const totalW = 252;
+            const barY = 20;
+            const barH = 18;
+            const segW = totalW / totalSegs;
+            const partW = segW * partSegs;
+
+            let segLines = '';
+            for (let i = 1; i < totalSegs; i++) {
+                const x = (x0 + i * segW).toFixed(2);
+                segLines += `<line x1="${x}" y1="${barY}" x2="${x}" y2="${barY + barH}" stroke="${barStroke}" stroke-width="1.2" />`;
+            }
+
+            const topMidX = (x0 + totalW / 2).toFixed(2);
+            const botMidX = (x0 + partW / 2).toFixed(2);
+            const partEndX = (x0 + partW).toFixed(2);
+
+            return `
+                <svg viewBox="0 0 280 58" xmlns="http://www.w3.org/2000/svg" aria-label="總長與部分分段線段圖">
+                    <!-- 上方總長虛線弧與數值 -->
+                    <path d="M ${x0},${barY - 1} Q ${topMidX},4 ${x0 + totalW},${barY - 1}" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4,3" />
+                    <rect x="${Number(topMidX) - 24}" y="1" width="48" height="13" fill="#ffffff" rx="2" />
+                    <text x="${topMidX}" y="11.5" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e293b">${totalLabel}</text>
+
+                    <!-- 中央等分色條 -->
+                    <rect x="${x0}" y="${barY}" width="${totalW}" height="${barH}" fill="${barFill}" stroke="${barStroke}" stroke-width="1.3" />
+                    ${segLines}
+
+                    <!-- 下方指定段數虛線弧與問號 -->
+                    <path d="M ${x0},${barY + barH + 1} Q ${botMidX},54 ${partEndX},${barY + barH + 1}" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4,3" />
+                    <rect x="${Number(botMidX) - 10}" y="43" width="20" height="13" fill="#ffffff" rx="2" />
+                    <text x="${botMidX}" y="53.5" text-anchor="middle" font-size="12" font-weight="700" fill="#1e293b">?</text>
+                </svg>
+            `;
+        }
+
+        // ================= 兩步驟四則運算題庫（涵蓋看圖列式雙解法、加減、乘除與四則混合） =================
+        // category: 'bar_diagram' | 'add_sub' | 'mul_div' | 'brackets' | 'no_brackets'
         const problemGenerators = [
+            // ==================== 零、看圖列式：線段圖／色條圖兩步驟（雙解法） ====================
+            // 1. 等長雙色條比較（如圖②：9cm × 10 ÷ 6 = 15，或倍數型雙解法）
+            {
+                category: 'bar_diagram',
+                build: () => {
+                    // 隨機切換「倍數整除雙解法」與「一般先乘後除雙解法」
+                    const useFactorDual = Math.random() < 0.55;
+                    let A, B, C, total, ans;
+
+                    if (useFactorDual) {
+                        // B 是 C 的整數倍，例如 B=12, C=4 或 B=10, C=5 或 B=9, C=3 或 B=8, C=4
+                        const pair = pick([
+                            [12, 4], [12, 3], [10, 5], [9, 3], [8, 4], [6, 3]
+                        ]);
+                        B = pair[0];
+                        C = pair[1];
+                        A = getRandomInt(6, 15);
+                        total = A * B;
+                        ans = total / C;
+                    } else {
+                        // 經典課本數值組（如 9, 10, 6 -> 15 或 8, 9, 6 -> 12 或 10, 6, 4 -> 15）
+                        const preset = pick([
+                            [9, 10, 6], [8, 9, 6], [10, 6, 4], [12, 5, 4], [6, 10, 4], [8, 6, 4]
+                        ]);
+                        [A, B, C] = preset;
+                        total = A * B;
+                        ans = total / C;
+                    }
+
+                    const theme = pick([
+                        { chip: 'chip-purple', fill: '#ddd6fe', stroke: '#6d28d9' },
+                        { chip: 'chip-teal', fill: '#ccfbf1', stroke: '#0d9488' }
+                    ]);
+                    const unit = pick(['cm', 'm']);
+                    const unitZh = unit === 'cm' ? '公分' : '公尺';
+
+                    const sol1 = {
+                        label: '算法一（先算總長）',
+                        step1Str: `${A} × ${B} = ${total}`,
+                        step2Str: `${total} ÷ ${C} = ${ans}`,
+                        combinedStr: `(${A} × ${B}) ÷ ${C} = ${ans}`,
+                        step1Nums: [A, B],
+                        step1Ans: total,
+                        step2OtherNum: C
+                    };
+
+                    const solutions = [sol1];
+                    if (B % C === 0) {
+                        const ratio = B / C;
+                        solutions.push({
+                            label: '算法二（先算倍數）',
+                            step1Str: `${B} ÷ ${C} = ${ratio}`,
+                            step2Str: `${A} × ${ratio} = ${ans}`,
+                            combinedStr: `${A} × (${B} ÷ ${C}) = ${ans}`,
+                            step1Nums: [B, C],
+                            step1Ans: ratio,
+                            step2OtherNum: A
+                        });
+                    } else {
+                        // 即使 B 不能被 C 整除，交換先乘順序 (B × A) ÷ C 也是合法算式
+                        solutions.push({
+                            label: '算法二（先算總長）',
+                            step1Str: `${B} × ${A} = ${total}`,
+                            step2Str: `${total} ÷ ${C} = ${ans}`,
+                            combinedStr: `(${B} × ${A}) ÷ ${C} = ${ans}`,
+                            step1Nums: [B, A],
+                            step1Ans: total,
+                            step2OtherNum: C
+                        });
+                    }
+
+                    return makeProblem({
+                        text: `一段 <span class="inline-bar-chip ${theme.chip}"></span> 有多長？`,
+                        diagramSvg: buildEqualBarsSvg({
+                            topSegs: B,
+                            bottomSegs: C,
+                            unitLabel: `${A}${unit}`,
+                            bottomFill: theme.fill,
+                            bottomStroke: theme.stroke
+                        }),
+                        nums: [A, B, C],
+                        step1Str: sol1.step1Str,
+                        step2Str: sol1.step2Str,
+                        combinedStr: sol1.combinedStr,
+                        step1Nums: sol1.step1Nums,
+                        step1Ans: sol1.step1Ans,
+                        step2OtherNum: sol1.step2OtherNum,
+                        solutions,
+                        finalAns: ans,
+                        unit: unitZh
+                    });
+                }
+            },
+
+            // 2. 單條總長弧線＋部分幾段弧線（如圖③：180cm 分 5 段，求 4 段有多長 -> 雙解法）
+            {
+                category: 'bar_diagram',
+                build: () => {
+                    const B = getRandomInt(5, 8);
+                    const C = getRandomInt(2, B - 1);
+                    const unitLen = getRandomInt(14, 42);
+                    const total = unitLen * B;
+                    const ans = unitLen * C;
+                    const prod = total * C;
+
+                    const theme = pick([
+                        { chip: 'chip-rose', fill: '#ffe4e6', stroke: '#e11d48' },
+                        { chip: 'chip-purple', fill: '#ede9fe', stroke: '#7c3aed' }
+                    ]);
+                    const unit = pick(['cm', 'm']);
+                    const unitZh = unit === 'cm' ? '公分' : '公尺';
+
+                    const sol1 = {
+                        label: '算法一（先算 1 段長）',
+                        step1Str: `${total} ÷ ${B} = ${unitLen}`,
+                        step2Str: `${unitLen} × ${C} = ${ans}`,
+                        combinedStr: `(${total} ÷ ${B}) × ${C} = ${ans}`,
+                        step1Nums: [total, B],
+                        step1Ans: unitLen,
+                        step2OtherNum: C
+                    };
+
+                    const sol2 = {
+                        label: '算法二（先乘再平分）',
+                        step1Str: `${total} × ${C} = ${prod}`,
+                        step2Str: `${prod} ÷ ${B} = ${ans}`,
+                        combinedStr: `(${total} × ${C}) ÷ ${B} = ${ans}`,
+                        step1Nums: [total, C],
+                        step1Ans: prod,
+                        step2OtherNum: B
+                    };
+
+                    return makeProblem({
+                        text: `${C} 段 <span class="inline-bar-chip ${theme.chip}"></span> 有多長？`,
+                        diagramSvg: buildTotalToPartSvg({
+                            totalSegs: B,
+                            partSegs: C,
+                            totalLabel: `${total}${unit}`,
+                            barFill: theme.fill,
+                            barStroke: theme.stroke
+                        }),
+                        nums: [total, B, C],
+                        step1Str: sol1.step1Str,
+                        step2Str: sol1.step2Str,
+                        combinedStr: sol1.combinedStr,
+                        step1Nums: sol1.step1Nums,
+                        step1Ans: sol1.step1Ans,
+                        step2OtherNum: sol1.step2OtherNum,
+                        solutions: [sol1, sol2],
+                        finalAns: ans,
+                        unit: unitZh
+                    });
+                }
+            },
+
             // ==================== 一、加減兩步驟 (add_sub) ====================
-            // 1. 先加後減：(A + B) - C（多元情境與問法）
+            // 1. 先加後減：(A + B) - C
             {
                 category: 'add_sub',
                 build: () => {
@@ -612,24 +903,6 @@
                     });
                 }
             },
-            {
-                category: 'add_sub',
-                build: () => {
-                    const A = getRandomInt(320, 680);
-                    const B = getRandomInt(150, 340);
-                    const mid = A + B;
-                    const C = getRandomInt(200, mid - 100);
-                    const ans = mid - C;
-                    return makeProblem({
-                        text: `圖書館繪本區原有 ${A} 本書，這週新購入 ${B} 本，同時借出了 ${C} 本，目前架上還有幾本繪本？`,
-                        nums: [A, B, C],
-                        step1Str: `${A} + ${B} = ${mid}`,
-                        step2Str: `${mid} - ${C} = ${ans}`,
-                        combinedStr: `(${A} + ${B}) - ${C} = ${ans}`,
-                        step1Nums: [A, B], step1Ans: mid, step2OtherNum: C, finalAns: ans, unit: '本'
-                    });
-                }
-            },
             // 2. 連加：(A + B) + C
             {
                 category: 'add_sub',
@@ -653,7 +926,7 @@
                     });
                 }
             },
-            // 3. 特價找零（被減數減去差）：C - (A - B)
+            // 3. 特價找零：C - (A - B)
             {
                 category: 'add_sub',
                 build: () => {
@@ -677,27 +950,7 @@
                     });
                 }
             },
-            {
-                category: 'add_sub',
-                build: () => {
-                    const buyer = pick(NAMES_KID);
-                    const item = pick(['慢跑鞋', '羽球拍', '直排輪', '科學套書']);
-                    const A = getRandomInt(55, 88) * 10;
-                    const B = getRandomInt(8, 22) * 10;
-                    const mid = A - B;
-                    const C = 1000;
-                    const ans = C - mid;
-                    return makeProblem({
-                        text: `${item}原價 ${A} 元，特賣會便宜了 ${B} 元，${buyer}帶了 ${C} 元去買，結帳後還剩下多少元？`,
-                        nums: [A, B, C],
-                        step1Str: `${A} - ${B} = ${mid}`,
-                        step2Str: `${C} - ${mid} = ${ans}`,
-                        combinedStr: `${C} - (${A} - ${B}) = ${ans}`,
-                        step1Nums: [A, B], step1Ans: mid, step2OtherNum: C, finalAns: ans, unit: '元'
-                    });
-                }
-            },
-            // 4. 連減（被減數減去和）：C - (A + B)
+            // 4. 連減：C - (A + B)
             {
                 category: 'add_sub',
                 build: () => {
@@ -717,46 +970,6 @@
                         step2Str: `${C} - ${mid} = ${ans}`,
                         combinedStr: `${C} - (${A} + ${B}) = ${ans}`,
                         step1Nums: [A, B], step1Ans: mid, step2OtherNum: C, finalAns: ans, unit: '元'
-                    });
-                }
-            },
-            {
-                category: 'add_sub',
-                build: () => {
-                    const name = pick(NAMES_KID);
-                    const A = getRandomInt(120, 260);
-                    const B = getRandomInt(110, 240);
-                    const mid = A + B;
-                    const C = mid + getRandomInt(130, 350);
-                    const ans = C - mid;
-                    const text = pick([
-                        `一條登山步道全長 ${C} 公尺，${name}上午走了 ${A} 公尺，下午走了 ${B} 公尺，離終點還有幾公尺？`,
-                        `自行車道全程 ${C} 公尺，${name}先騎了 ${A} 公尺休息，接著又騎了 ${B} 公尺，還差幾公尺就騎完？`
-                    ]);
-                    return makeProblem({
-                        text, nums: [C, A, B],
-                        step1Str: `${A} + ${B} = ${mid}`,
-                        step2Str: `${C} - ${mid} = ${ans}`,
-                        combinedStr: `${C} - (${A} + ${B}) = ${ans}`,
-                        step1Nums: [A, B], step1Ans: mid, step2OtherNum: C, finalAns: ans, unit: '公尺'
-                    });
-                }
-            },
-            {
-                category: 'add_sub',
-                build: () => {
-                    const A = getRandomInt(150, 380);
-                    const B = getRandomInt(120, 320);
-                    const mid = A + B;
-                    const C = mid + getRandomInt(140, 360);
-                    const ans = C - mid;
-                    return makeProblem({
-                        text: `水桶裡裝了 ${C} 毫升的水，澆花用掉 ${A} 毫升，洗抹布又用掉 ${B} 毫升，桶裡還剩幾毫升的水？`,
-                        nums: [C, A, B],
-                        step1Str: `${A} + ${B} = ${mid}`,
-                        step2Str: `${C} - ${mid} = ${ans}`,
-                        combinedStr: `${C} - (${A} + ${B}) = ${ans}`,
-                        step1Nums: [A, B], step1Ans: mid, step2OtherNum: C, finalAns: ans, unit: '毫升'
                     });
                 }
             },
@@ -783,155 +996,121 @@
                     });
                 }
             },
-            {
-                category: 'add_sub',
-                build: () => {
-                    const A = getRandomInt(280, 560);
-                    const B = getRandomInt(120, A - 60);
-                    const mid = A - B;
-                    const C = getRandomInt(150, 320);
-                    const ans = mid + C;
-                    const text = pick([
-                        `倉庫裡原本有 ${A} 箱飲料，早上出貨了 ${B} 箱，下午工廠又送來 ${C} 箱，現在倉庫有幾箱？`,
-                        `地下停車場原本停了 ${A} 輛車，中午開走了 ${B} 輛，下午又開進 ${C} 輛，現在共有幾輛車？`
-                    ]);
-                    const unit = text.includes('輛') ? '輛' : '箱';
-                    return makeProblem({
-                        text, nums: [A, B, C],
-                        step1Str: `${A} - ${B} = ${mid}`,
-                        step2Str: `${mid} + ${C} = ${ans}`,
-                        combinedStr: `(${A} - ${B}) + ${C} = ${ans}`,
-                        step1Nums: [A, B], step1Ans: mid, step2OtherNum: C, finalAns: ans, unit
-                    });
-                }
-            },
 
-            // ==================== 二、乘除兩步驟 (mul_div) ====================
-            // 1. 連乘：(A × B) × C
+            // ==================== 二、乘除兩步驟 (mul_div・支援雙解法) ====================
+            // 1. 連乘：(A × B) × C 或 A × (B × C)（對應圖檔左側題①）
             {
                 category: 'mul_div',
                 build: () => {
                     const snack = pick([
-                        { name: '鳳梨酥', u: '塊' },
-                        { name: '手工蛋捲', u: '根' },
-                        { name: '太陽餅', u: '個' },
-                        { name: '草莓大福', u: '顆' }
+                        { name: '餅乾', small: '包', midU: '袋', bigU: '箱' },
+                        { name: '鳳梨酥', small: '塊', midU: '盒', bigU: '箱' },
+                        { name: '手工蛋捲', small: '根', midU: '盒', bigU: '箱' }
                     ]);
-                    const A = getRandomInt(6, 12);
-                    const B = getRandomInt(4, 8);
-                    const C = getRandomInt(3, 7);
-                    const mid = A * B;
-                    const ans = mid * C;
-                    return makeProblem({
-                        text: `一盒${snack.name}有 ${A} ${snack.u}，每 ${B} 盒裝成一箱，老闆訂購了 ${C} 箱，總共有幾${snack.u}${snack.name}？`,
-                        nums: [A, B, C],
-                        step1Str: `${A} × ${B} = ${mid}`,
-                        step2Str: `${mid} × ${C} = ${ans}`,
+                    const A = getRandomInt(12, 25);
+                    const B = getRandomInt(3, 6);
+                    const C = getRandomInt(4, 8);
+                    const mid1 = A * B;
+                    const mid2 = B * C;
+                    const ans = mid1 * C;
+                    const sol1 = {
+                        label: '算法一（先算一袋幾元）',
+                        step1Str: `${A} × ${B} = ${mid1}`,
+                        step2Str: `${mid1} × ${C} = ${ans}`,
                         combinedStr: `(${A} × ${B}) × ${C} = ${ans}`,
-                        step1Nums: [A, B], step1Ans: mid, step2OtherNum: C, finalAns: ans, unit: snack.u
+                        step1Nums: [A, B], step1Ans: mid1, step2OtherNum: C
+                    };
+                    const sol2 = {
+                        label: '算法二（先算一箱幾包）',
+                        step1Str: `${B} × ${C} = ${mid2}`,
+                        step2Str: `${A} × ${mid2} = ${ans}`,
+                        combinedStr: `${A} × (${B} × ${C}) = ${ans}`,
+                        step1Nums: [B, C], step1Ans: mid2, step2OtherNum: A
+                    };
+                    return makeProblem({
+                        text: `一${snack.small}${snack.name}賣 ${A} 元，${B} ${snack.small}裝成一${snack.midU}，${C} ${snack.midU}裝成一${snack.bigU}，一${snack.bigU}共要多少元？`,
+                        nums: [A, B, C],
+                        step1Str: sol1.step1Str, step2Str: sol1.step2Str, combinedStr: sol1.combinedStr,
+                        step1Nums: sol1.step1Nums, step1Ans: sol1.step1Ans, step2OtherNum: sol1.step2OtherNum,
+                        solutions: [sol1, sol2],
+                        finalAns: ans, unit: '元'
                     });
                 }
             },
+            // 1-2. 袋裝單價總價連乘（對應圖檔左側題②：一袋馬鈴薯重 25 公斤，每公斤賣 12 元，賣了 8 袋）
             {
                 category: 'mul_div',
                 build: () => {
-                    const item = pick(['練習簿', '資料夾', '筆記本', '素描本']);
-                    const A = getRandomInt(15, 35);
-                    const B = getRandomInt(4, 8);
-                    const C = getRandomInt(5, 9);
-                    const mid = A * B;
-                    const ans = mid * C;
-                    return makeProblem({
-                        text: `一本${item}賣 ${A} 元，每 ${B} 本綁成一疊，班上共買了 ${C} 疊，一共要付多少元？`,
-                        nums: [A, B, C],
-                        step1Str: `${A} × ${B} = ${mid}`,
-                        step2Str: `${mid} × ${C} = ${ans}`,
-                        combinedStr: `(${A} × ${B}) × ${C} = ${ans}`,
-                        step1Nums: [A, B], step1Ans: mid, step2OtherNum: C, finalAns: ans, unit: '元'
-                    });
-                }
-            },
-            {
-                category: 'mul_div',
-                build: () => {
-                    const A = getRandomInt(8, 15);
-                    const B = getRandomInt(4, 7);
-                    const C = getRandomInt(3, 6);
-                    const mid = A * B;
-                    const ans = mid * C;
-                    const text = pick([
-                        `音樂廳每排有 ${A} 個座位，每一區有 ${B} 排，全場共有 ${C} 區，這個音樂廳最多可坐幾人？`,
-                        `教學大樓每層有 ${B} 間教室，每間教室放 ${A} 張課桌，這棟樓共有 ${C} 層，全部有幾張課桌？`
+                    const crop = pick([
+                        { name: '馬鈴薯', box: '袋' },
+                        { name: '地瓜', box: '箱' },
+                        { name: '洋蔥', box: '袋' }
                     ]);
-                    const unit = text.includes('課桌') ? '張' : '人';
-                    const nums = text.includes('課桌') ? [B, A, C] : [A, B, C];
+                    const A = getRandomInt(15, 30); // 每袋公斤數
+                    const B = getRandomInt(12, 24); // 每公斤單價
+                    const C = getRandomInt(4, 9);   // 賣出袋數
+                    const mid1 = B * A; // 一袋賣幾元
+                    const mid2 = A * C; // 總共幾公斤
+                    const ans = mid1 * C;
+                    const sol1 = {
+                        label: '算法一（先算一袋賣幾元）',
+                        step1Str: `${B} × ${A} = ${mid1}`,
+                        step2Str: `${mid1} × ${C} = ${ans}`,
+                        combinedStr: `(${B} × ${A}) × ${C} = ${ans}`,
+                        step1Nums: [B, A], step1Ans: mid1, step2OtherNum: C
+                    };
+                    const sol2 = {
+                        label: '算法二（先算共重幾公斤）',
+                        step1Str: `${A} × ${C} = ${mid2}`,
+                        step2Str: `${B} × ${mid2} = ${ans}`,
+                        combinedStr: `${B} × (${A} × ${C}) = ${ans}`,
+                        step1Nums: [A, C], step1Ans: mid2, step2OtherNum: B
+                    };
                     return makeProblem({
-                        text, nums,
-                        step1Str: `${A} × ${B} = ${mid}`,
-                        step2Str: `${mid} × ${C} = ${ans}`,
-                        combinedStr: `(${A} × ${B}) × ${C} = ${ans}`,
-                        step1Nums: [A, B], step1Ans: mid, step2OtherNum: C, finalAns: ans, unit
-                    });
-                }
-            },
-            {
-                category: 'mul_div',
-                build: () => {
-                    const name = pick(NAMES_KID);
-                    const A = getRandomInt(15, 40);
-                    const B = 7;
-                    const C = getRandomInt(3, 6);
-                    const mid = A * B;
-                    const ans = mid * C;
-                    return makeProblem({
-                        text: `${name}每天固定存 ${A} 元，一星期有 ${B} 天，持續存了 ${C} 個星期，總共可以存到多少元？`,
+                        text: `一${crop.box}${crop.name}重 ${A} 公斤，每公斤賣 ${B} 元，蔬果店今天賣了 ${C} ${crop.box}，共賣得多少元？`,
                         nums: [A, B, C],
-                        step1Str: `${A} × ${B} = ${mid}`,
-                        step2Str: `${mid} × ${C} = ${ans}`,
-                        combinedStr: `(${A} × ${B}) × ${C} = ${ans}`,
-                        step1Nums: [A, B], step1Ans: mid, step2OtherNum: C, finalAns: ans, unit: '元'
+                        step1Str: sol1.step1Str, step2Str: sol1.step2Str, combinedStr: sol1.combinedStr,
+                        step1Nums: sol1.step1Nums, step1Ans: sol1.step1Ans, step2OtherNum: sol1.step2OtherNum,
+                        solutions: [sol1, sol2],
+                        finalAns: ans, unit: '元'
                     });
                 }
             },
-            // 2. 連除：(A ÷ B) ÷ C
+            // 2. 連除：(A ÷ B) ÷ C 或 A ÷ (B × C)
             {
                 category: 'mul_div',
                 build: () => {
                     const B = getRandomInt(3, 6);
                     const C = getRandomInt(4, 8);
                     const ans = getRandomInt(5, 16);
-                    const mid = ans * C;
-                    const A = mid * B;
+                    const mid1 = ans * C;
+                    const A = mid1 * B;
+                    const mid2 = B * C;
                     const text = pick([
                         `老師把 ${A} 張貼紙平分給 ${B} 個班級，每個班級再平分給 ${C} 個小組，每個小組分到幾張貼紙？`,
                         `校慶準備了 ${A} 條彩帶，平均分給 ${B} 個年級，每個年級有 ${C} 班，平均每班能拿到幾條彩帶？`
                     ]);
                     const unit = text.includes('彩帶') ? '條' : '張';
+                    const sol1 = {
+                        label: '算法一（逐次平分）',
+                        step1Str: `${A} ÷ ${B} = ${mid1}`,
+                        step2Str: `${mid1} ÷ ${C} = ${ans}`,
+                        combinedStr: `(${A} ÷ ${B}) ÷ ${C} = ${ans}`,
+                        step1Nums: [A, B], step1Ans: mid1, step2OtherNum: C
+                    };
+                    const sol2 = {
+                        label: '算法二（先算總組數）',
+                        step1Str: `${B} × ${C} = ${mid2}`,
+                        step2Str: `${A} ÷ ${mid2} = ${ans}`,
+                        combinedStr: `${A} ÷ (${B} × ${C}) = ${ans}`,
+                        step1Nums: [B, C], step1Ans: mid2, step2OtherNum: A
+                    };
                     return makeProblem({
                         text, nums: [A, B, C],
-                        step1Str: `${A} ÷ ${B} = ${mid}`,
-                        step2Str: `${mid} ÷ ${C} = ${ans}`,
-                        combinedStr: `(${A} ÷ ${B}) ÷ ${C} = ${ans}`,
-                        step1Nums: [A, B], step1Ans: mid, step2OtherNum: C, finalAns: ans, unit
-                    });
-                }
-            },
-            {
-                category: 'mul_div',
-                build: () => {
-                    const drink = pick(['鮮奶', '優酪乳', '柳橙汁', '豆漿']);
-                    const B = getRandomInt(3, 6);
-                    const C = getRandomInt(4, 8);
-                    const ans = getRandomInt(12, 35);
-                    const mid = ans * C;
-                    const A = mid * B;
-                    return makeProblem({
-                        text: `福利社買了 ${B} 箱${drink}共付 ${A} 元，每箱有 ${C} 瓶，平均每一瓶${drink}賣多少元？`,
-                        nums: [B, A, C],
-                        step1Str: `${A} ÷ ${B} = ${mid}`,
-                        step2Str: `${mid} ÷ ${C} = ${ans}`,
-                        combinedStr: `(${A} ÷ ${B}) ÷ ${C} = ${ans}`,
-                        step1Nums: [A, B], step1Ans: mid, step2OtherNum: C, finalAns: ans, unit: '元'
+                        step1Str: sol1.step1Str, step2Str: sol1.step2Str, combinedStr: sol1.combinedStr,
+                        step1Nums: sol1.step1Nums, step1Ans: sol1.step1Ans, step2OtherNum: sol1.step2OtherNum,
+                        solutions: [sol1, sol2],
+                        finalAns: ans, unit
                     });
                 }
             },
@@ -956,46 +1135,7 @@
                     });
                 }
             },
-            {
-                category: 'mul_div',
-                build: () => {
-                    const food = pick(['大披薩', '炸雞桶', '水果拼盤', '壽司禮盒']);
-                    const C = getRandomInt(3, 6);
-                    const k = getRandomInt(15, 40);
-                    const A = C * k;
-                    const B = getRandomInt(2, 5);
-                    const mid = A * B;
-                    const ans = mid / C;
-                    return makeProblem({
-                        text: `一份${food}賣 ${A} 元，同學們合買了 ${B} 份，由 ${C} 個人平分費用，平均每人要付多少元？`,
-                        nums: [A, B, C],
-                        step1Str: `${A} × ${B} = ${mid}`,
-                        step2Str: `${mid} ÷ ${C} = ${ans}`,
-                        combinedStr: `(${A} × ${B}) ÷ ${C} = ${ans}`,
-                        step1Nums: [A, B], step1Ans: mid, step2OtherNum: C, finalAns: ans, unit: '元'
-                    });
-                }
-            },
-            {
-                category: 'mul_div',
-                build: () => {
-                    const C = getRandomInt(4, 8);
-                    const k = getRandomInt(3, 9);
-                    const A = C * k;
-                    const B = getRandomInt(3, 6);
-                    const mid = A * B;
-                    const ans = mid / C;
-                    return makeProblem({
-                        text: `一卷緞帶長 ${A} 公分，美勞老師準備了 ${B} 卷，全部剪開平分給 ${C} 組同學，每組分到幾公分？`,
-                        nums: [A, B, C],
-                        step1Str: `${A} × ${B} = ${mid}`,
-                        step2Str: `${mid} ÷ ${C} = ${ans}`,
-                        combinedStr: `(${A} × ${B}) ÷ ${C} = ${ans}`,
-                        step1Nums: [A, B], step1Ans: mid, step2OtherNum: C, finalAns: ans, unit: '公分'
-                    });
-                }
-            },
-            // 4. 先除後乘（歸一問題）：(A ÷ B) × C
+            // 4. 先除後乘（歸一問題）：(A ÷ B) × C 或 (A × C) ÷ B
             {
                 category: 'mul_div',
                 build: () => {
@@ -1010,64 +1150,32 @@
                     const A = B * mid;
                     const C = getRandomInt(4, 9);
                     const ans = mid * C;
+                    const sol1 = {
+                        label: '算法一（先算 1 個幾元）',
+                        step1Str: `${A} ÷ ${B} = ${mid}`,
+                        step2Str: `${mid} × ${C} = ${ans}`,
+                        combinedStr: `(${A} ÷ ${B}) × ${C} = ${ans}`,
+                        step1Nums: [A, B], step1Ans: mid, step2OtherNum: C
+                    };
+                    const sol2 = {
+                        label: '算法二（先乘再除）',
+                        step1Str: `${A} × ${C} = ${A * C}`,
+                        step2Str: `${A * C} ÷ ${B} = ${ans}`,
+                        combinedStr: `(${A} × ${C}) ÷ ${B} = ${ans}`,
+                        step1Nums: [A, C], step1Ans: A * C, step2OtherNum: B
+                    };
                     return makeProblem({
                         text: `文具店 ${B} ${item.u}${item.name}賣 ${A} 元，${name}想買 ${C} ${item.u}相同的${item.name}，一共要付多少元？`,
                         nums: [B, A, C],
-                        step1Str: `${A} ÷ ${B} = ${mid}`,
-                        step2Str: `${mid} × ${C} = ${ans}`,
-                        combinedStr: `(${A} ÷ ${B}) × ${C} = ${ans}`,
-                        step1Nums: [A, B], step1Ans: mid, step2OtherNum: C, finalAns: ans, unit: '元'
-                    });
-                }
-            },
-            {
-                category: 'mul_div',
-                build: () => {
-                    const B = getRandomInt(3, 6);
-                    const mid = getRandomInt(15, 45);
-                    const A = B * mid;
-                    const C = getRandomInt(4, 8);
-                    const ans = mid * C;
-                    const text = pick([
-                        `麵包師傅 ${B} 小時可以烤出 ${A} 個麵包，照這樣的速度，連續工作 ${C} 小時可以烤幾個麵包？`,
-                        `小火車 ${B} 小時可行駛 ${A} 公里，維持相同的速度，開了 ${C} 小時一共可以行駛幾公里？`
-                    ]);
-                    const unit = text.includes('公里') ? '公里' : '個';
-                    return makeProblem({
-                        text, nums: [B, A, C],
-                        step1Str: `${A} ÷ ${B} = ${mid}`,
-                        step2Str: `${mid} × ${C} = ${ans}`,
-                        combinedStr: `(${A} ÷ ${B}) × ${C} = ${ans}`,
-                        step1Nums: [A, B], step1Ans: mid, step2OtherNum: C, finalAns: ans, unit
-                    });
-                }
-            },
-            // 5. 除以積：C ÷ (A × B)
-            {
-                category: 'mul_div',
-                build: () => {
-                    const A = getRandomInt(3, 6);
-                    const B = getRandomInt(4, 7);
-                    const mid = A * B;
-                    const ans = getRandomInt(6, 18);
-                    const C = mid * ans;
-                    const text = pick([
-                        `把 ${C} 顆糖果平分給 ${A} 個小組，每個小組有 ${B} 位同學，平均每位同學可分到幾顆糖果？`,
-                        `農夫把 ${C} 公斤的米裝成 ${A} 大袋，每大袋再分裝成 ${B} 小包，每一小包米重幾公斤？`
-                    ]);
-                    const unit = text.includes('公斤') ? '公斤' : '顆';
-                    return makeProblem({
-                        text, nums: [C, A, B],
-                        step1Str: `${A} × ${B} = ${mid}`,
-                        step2Str: `${C} ÷ ${mid} = ${ans}`,
-                        combinedStr: `${C} ÷ (${A} × ${B}) = ${ans}`,
-                        step1Nums: [A, B], step1Ans: mid, step2OtherNum: C, finalAns: ans, unit
+                        step1Str: sol1.step1Str, step2Str: sol1.step2Str, combinedStr: sol1.combinedStr,
+                        step1Nums: sol1.step1Nums, step1Ans: sol1.step1Ans, step2OtherNum: sol1.step2OtherNum,
+                        solutions: [sol1, sol2],
+                        finalAns: ans, unit: '元'
                     });
                 }
             },
 
             // ==================== 三、四則混合（需要括號：先加減、後乘除） ====================
-            // --- 結構 1: (A - B) ÷ C = ans ---
             {
                 category: 'brackets',
                 build: () => {
@@ -1084,47 +1192,6 @@
                         step2Str: `${C * ans} ÷ ${C} = ${ans}`,
                         combinedStr: `(${A} - ${B}) ÷ ${C} = ${ans}`,
                         step1Nums: [A, B], step1Ans: C * ans, step2OtherNum: C, finalAns: ans, unit: '毫升'
-                    });
-                }
-            },
-            {
-                category: 'brackets',
-                build: () => {
-                    const C = getRandomInt(4, 9);
-                    const ans = getRandomInt(12, 45);
-                    const B = getRandomInt(10, 40);
-                    const A = C * ans + B;
-                    const text = pick([
-                        `一條長 ${A} 公分的緞帶，剪掉 ${B} 公分做蝴蝶結後，剩下的平分成 ${C} 段，每段長幾公分？`,
-                        `一根長 ${A} 公分的木條，鋸掉 ${B} 公分後，把剩下的部分平分鋸成 ${C} 小段，每小段長幾公分？`
-                    ]);
-                    return makeProblem({
-                        text, nums: [A, B, C],
-                        step1Str: `${A} - ${B} = ${C * ans}`,
-                        step2Str: `${C * ans} ÷ ${C} = ${ans}`,
-                        combinedStr: `(${A} - ${B}) ÷ ${C} = ${ans}`,
-                        step1Nums: [A, B], step1Ans: C * ans, step2OtherNum: C, finalAns: ans, unit: '公分'
-                    });
-                }
-            },
-            {
-                category: 'brackets',
-                build: () => {
-                    const C = getRandomInt(4, 9);
-                    const ans = getRandomInt(12, 55);
-                    const B = getRandomInt(8, 35);
-                    const A = C * ans + B;
-                    const text = pick([
-                        `麵包店烤了 ${A} 個餐包，先挑出 ${B} 個烤焦的，再把剩下的平裝成 ${C} 袋，每袋有幾個餐包？`,
-                        `農夫採收 ${A} 顆番茄，挑掉 ${B} 顆碰傷的，剩下的全部平分裝進 ${C} 個籃子，每籃有幾顆？`
-                    ]);
-                    const unit = text.includes('番茄') ? '顆' : '個';
-                    return makeProblem({
-                        text, nums: [A, B, C],
-                        step1Str: `${A} - ${B} = ${C * ans}`,
-                        step2Str: `${C * ans} ÷ ${C} = ${ans}`,
-                        combinedStr: `(${A} - ${B}) ÷ ${C} = ${ans}`,
-                        step1Nums: [A, B], step1Ans: C * ans, step2OtherNum: C, finalAns: ans, unit
                     });
                 }
             },
@@ -1149,49 +1216,6 @@
             {
                 category: 'brackets',
                 build: () => {
-                    const adult = pick(NAMES_ADULT);
-                    const C = getRandomInt(3, 7);
-                    const ans = getRandomInt(35, 120);
-                    const B = getRandomInt(30, 80);
-                    const A = C * ans + B;
-                    return makeProblem({
-                        text: `${adult}在網路上買了 ${C} 本相同的繪本，加上運費 ${B} 元一共付了 ${A} 元，每本繪本賣多少元？`,
-                        nums: [C, B, A],
-                        step1Str: `${A} - ${B} = ${C * ans}`,
-                        step2Str: `${C * ans} ÷ ${C} = ${ans}`,
-                        combinedStr: `(${A} - ${B}) ÷ ${C} = ${ans}`,
-                        step1Nums: [A, B], step1Ans: C * ans, step2OtherNum: C, finalAns: ans, unit: '元'
-                    });
-                }
-            },
-
-            // --- 結構 2: (A + B) ÷ C = ans ---
-            {
-                category: 'brackets',
-                build: () => {
-                    const item = pick([
-                        { name: '愛心義賣花', u: '朵' },
-                        { name: '手工餅乾', u: '包' },
-                        { name: '造型書籤', u: '張' }
-                    ]);
-                    const C = getRandomInt(4, 9);
-                    const ans = getRandomInt(14, 42);
-                    const mid = C * ans;
-                    const B = getRandomInt(25, Math.floor(mid * 0.45));
-                    const A = mid - B;
-                    return makeProblem({
-                        text: `一${item.u}${item.name}賣 ${C} 元，哥哥有 ${A} 元，妹妹有 ${B} 元，兩人的錢合起來共可買幾${item.u}？`,
-                        nums: [C, A, B],
-                        step1Str: `${A} + ${B} = ${mid}`,
-                        step2Str: `${mid} ÷ ${C} = ${ans}`,
-                        combinedStr: `(${A} + ${B}) ÷ ${C} = ${ans}`,
-                        step1Nums: [A, B], step1Ans: mid, step2OtherNum: C, finalAns: ans, unit: item.u
-                    });
-                }
-            },
-            {
-                category: 'brackets',
-                build: () => {
                     const C = getRandomInt(4, 8);
                     const ans = getRandomInt(12, 35);
                     const mid = C * ans;
@@ -1210,48 +1234,6 @@
                     });
                 }
             },
-            {
-                category: 'brackets',
-                build: () => {
-                    const C = getRandomInt(5, 9);
-                    const ans = getRandomInt(12, 38);
-                    const mid = C * ans;
-                    const B = getRandomInt(20, Math.floor(mid * 0.45));
-                    const A = mid - B;
-                    const text = pick([
-                        `果園上午採了 ${A} 顆橘子，下午又採了 ${B} 顆，每 ${C} 顆裝成一袋，全部共可以裝成幾袋？`,
-                        `紅豆餅店做了 ${A} 個紅豆口味和 ${B} 個奶油口味，每 ${C} 個裝一盒，全部共可裝成幾盒？`
-                    ]);
-                    const unit = text.includes('盒') ? '盒' : '袋';
-                    return makeProblem({
-                        text, nums: [A, B, C],
-                        step1Str: `${A} + ${B} = ${mid}`,
-                        step2Str: `${mid} ÷ ${C} = ${ans}`,
-                        combinedStr: `(${A} + ${B}) ÷ ${C} = ${ans}`,
-                        step1Nums: [A, B], step1Ans: mid, step2OtherNum: C, finalAns: ans, unit
-                    });
-                }
-            },
-            {
-                category: 'brackets',
-                build: () => {
-                    const C = getRandomInt(4, 8);
-                    const ans = getRandomInt(15, 40);
-                    const mid = C * ans;
-                    const B = getRandomInt(20, Math.floor(mid * 0.45));
-                    const A = mid - B;
-                    return makeProblem({
-                        text: `班級圖書角原本有 ${A} 本書，家長又捐贈了 ${B} 本，全部平分放進 ${C} 層書架，每層放幾本書？`,
-                        nums: [A, B, C],
-                        step1Str: `${A} + ${B} = ${mid}`,
-                        step2Str: `${mid} ÷ ${C} = ${ans}`,
-                        combinedStr: `(${A} + ${B}) ÷ ${C} = ${ans}`,
-                        step1Nums: [A, B], step1Ans: mid, step2OtherNum: C, finalAns: ans, unit: '本'
-                    });
-                }
-            },
-
-            // --- 結構 3: (A + B) × C = ans ---
             {
                 category: 'brackets',
                 build: () => {
@@ -1280,67 +1262,6 @@
             {
                 category: 'brackets',
                 build: () => {
-                    const A = getRandomInt(25, 85);
-                    const B = getRandomInt(15, 55);
-                    const C = getRandomInt(4, 9);
-                    const mid = A + B;
-                    const ans = mid * C;
-                    return makeProblem({
-                        text: `一枝自動筆賣 ${A} 元，一個橡皮擦賣 ${B} 元，老師各買了 ${C} 個當作獎勵，一共花了多少元？`,
-                        nums: [A, B, C],
-                        step1Str: `${A} + ${B} = ${mid}`,
-                        step2Str: `${mid} × ${C} = ${ans}`,
-                        combinedStr: `(${A} + ${B}) × ${C} = ${ans}`,
-                        step1Nums: [A, B], step1Ans: mid, step2OtherNum: C, finalAns: ans, unit: '元'
-                    });
-                }
-            },
-            {
-                category: 'brackets',
-                build: () => {
-                    const A = getRandomInt(12, 35);
-                    const B = getRandomInt(10, 30);
-                    const C = getRandomInt(4, 9);
-                    const mid = A + B;
-                    const ans = mid * C;
-                    const text = pick([
-                        `一盒綜合餅乾裡有 ${A} 片巧克力口味和 ${B} 片原味，媽媽買了 ${C} 盒，一共有幾片餅乾？`,
-                        `一包造型氣球裡有 ${A} 顆紅氣球和 ${B} 顆藍氣球，佈置會場用了 ${C} 包，總共有幾顆氣球？`
-                    ]);
-                    const unit = text.includes('氣球') ? '顆' : '片';
-                    return makeProblem({
-                        text, nums: [A, B, C],
-                        step1Str: `${A} + ${B} = ${mid}`,
-                        step2Str: `${mid} × ${C} = ${ans}`,
-                        combinedStr: `(${A} + ${B}) × ${C} = ${ans}`,
-                        step1Nums: [A, B], step1Ans: mid, step2OtherNum: C, finalAns: ans, unit
-                    });
-                }
-            },
-            {
-                category: 'brackets',
-                build: () => {
-                    const name = pick(NAMES_KID);
-                    const A = getRandomInt(120, 260);
-                    const B = getRandomInt(80, 190);
-                    const C = getRandomInt(3, 6);
-                    const mid = A + B;
-                    const ans = mid * C;
-                    return makeProblem({
-                        text: `${name}每天上午練字 ${A} 個，下午再練 ${B} 個，這樣連續練習了 ${C} 天，總共寫了幾個字？`,
-                        nums: [A, B, C],
-                        step1Str: `${A} + ${B} = ${mid}`,
-                        step2Str: `${mid} × ${C} = ${ans}`,
-                        combinedStr: `(${A} + ${B}) × ${C} = ${ans}`,
-                        step1Nums: [A, B], step1Ans: mid, step2OtherNum: C, finalAns: ans, unit: '個'
-                    });
-                }
-            },
-
-            // --- 結構 4: (A - B) × C = ans ---
-            {
-                category: 'brackets',
-                build: () => {
                     const buyer = pick(NAMES_ADULT);
                     const item = pick(['上衣', '短褲', '運動襪', '遮陽帽']);
                     const B = getRandomInt(15, 45);
@@ -1361,45 +1282,6 @@
             {
                 category: 'brackets',
                 build: () => {
-                    const name = pick(NAMES_KID);
-                    const B = getRandomInt(12, 35);
-                    const mid = getRandomInt(25, 85);
-                    const A = mid + B;
-                    const C = getRandomInt(4, 9);
-                    const ans = mid * C;
-                    return makeProblem({
-                        text: `${name}每天有 ${A} 元零用錢，固定花掉 ${B} 元後把剩下的存進撲滿，${C} 天一共可存多少元？`,
-                        nums: [A, B, C],
-                        step1Str: `${A} - ${B} = ${mid}`,
-                        step2Str: `${mid} × ${C} = ${ans}`,
-                        combinedStr: `(${A} - ${B}) × ${C} = ${ans}`,
-                        step1Nums: [A, B], step1Ans: mid, step2OtherNum: C, finalAns: ans, unit: '元'
-                    });
-                }
-            },
-            {
-                category: 'brackets',
-                build: () => {
-                    const fruit = pick(['水梨', '葡萄', '愛文芒果', '文旦']);
-                    const B = getRandomInt(10, 30);
-                    const mid = getRandomInt(40, 95);
-                    const A = mid + B;
-                    const C = getRandomInt(3, 8);
-                    const ans = mid * C;
-                    return makeProblem({
-                        text: `一盒${fruit}定價 ${A} 元，團體訂購每盒可折抵 ${B} 元，公司訂了 ${C} 盒送客戶，共要付多少元？`,
-                        nums: [A, B, C],
-                        step1Str: `${A} - ${B} = ${mid}`,
-                        step2Str: `${mid} × ${C} = ${ans}`,
-                        combinedStr: `(${A} - ${B}) × ${C} = ${ans}`,
-                        step1Nums: [A, B], step1Ans: mid, step2OtherNum: C, finalAns: ans, unit: '元'
-                    });
-                }
-            },
-            // --- 結構 5: C ÷ (A + B) 與 C ÷ (A - B)（括號在除數） ---
-            {
-                category: 'brackets',
-                build: () => {
                     const A = getRandomInt(3, 6);
                     const B = getRandomInt(2, 5);
                     const mid = A + B;
@@ -1415,45 +1297,8 @@
                     });
                 }
             },
-            {
-                category: 'brackets',
-                build: () => {
-                    const mid = getRandomInt(4, 8);
-                    const B = getRandomInt(2, 4);
-                    const A = mid + B;
-                    const ans = getRandomInt(25, 80);
-                    const C = mid * ans;
-                    return makeProblem({
-                        text: `慶生會餐點共花了 ${C} 元，原本有 ${A} 人參加，臨時有 ${B} 人請假，由出席的人平分，每人要付幾元？`,
-                        nums: [C, A, B],
-                        step1Str: `${A} - ${B} = ${mid}`,
-                        step2Str: `${C} ÷ ${mid} = ${ans}`,
-                        combinedStr: `${C} ÷ (${A} - ${B}) = ${ans}`,
-                        step1Nums: [A, B], step1Ans: mid, step2OtherNum: C, finalAns: ans, unit: '元'
-                    });
-                }
-            },
 
             // ==================== 四、四則混合（不需括號：先乘除、後加減） ====================
-            // --- 結構 1: A ÷ B + C = ans ---
-            {
-                category: 'no_brackets',
-                build: () => {
-                    const B = getRandomInt(4, 9);
-                    const mid = getRandomInt(8, 28);
-                    const A = B * mid;
-                    const C = getRandomInt(4, 18);
-                    const ans = mid + C;
-                    return makeProblem({
-                        text: `老師將 ${A} 張單面色紙平分給 ${B} 組學生，每組再多發 ${C} 張雙面色紙，每組現在共有幾張色紙？`,
-                        nums: [A, B, C],
-                        step1Str: `${A} ÷ ${B} = ${mid}`,
-                        step2Str: `${mid} + ${C} = ${ans}`,
-                        combinedStr: `${A} ÷ ${B} + ${C} = ${ans}`,
-                        step1Nums: [A, B], step1Ans: mid, step2OtherNum: C, finalAns: ans, unit: '張'
-                    });
-                }
-            },
             {
                 category: 'no_brackets',
                 build: () => {
@@ -1470,45 +1315,6 @@
                         step2Str: `${mid} + ${C} = ${ans}`,
                         combinedStr: `${A} ÷ ${B} + ${C} = ${ans}`,
                         step1Nums: [A, B], step1Ans: mid, step2OtherNum: C, finalAns: ans, unit: '元'
-                    });
-                }
-            },
-            {
-                category: 'no_brackets',
-                build: () => {
-                    const name = pick(NAMES_KID);
-                    const B = getRandomInt(4, 9);
-                    const mid = getRandomInt(10, 32);
-                    const A = B * mid;
-                    const C = getRandomInt(6, 25);
-                    const ans = mid + C;
-                    return makeProblem({
-                        text: `爺爺把 ${A} 顆糖果平分給 ${B} 個孫子，${name}原本口袋裡就有 ${C} 顆糖果，現在共有幾顆糖果？`,
-                        nums: [A, B, C],
-                        step1Str: `${A} ÷ ${B} = ${mid}`,
-                        step2Str: `${mid} + ${C} = ${ans}`,
-                        combinedStr: `${A} ÷ ${B} + ${C} = ${ans}`,
-                        step1Nums: [A, B], step1Ans: mid, step2OtherNum: C, finalAns: ans, unit: '顆'
-                    });
-                }
-            },
-
-            // --- 結構 2: A ÷ B - C = ans ---
-            {
-                category: 'no_brackets',
-                build: () => {
-                    const B = getRandomInt(4, 9);
-                    const ans = getRandomInt(6, 28);
-                    const C = getRandomInt(4, 15);
-                    const mid = ans + C;
-                    const A = B * mid;
-                    return makeProblem({
-                        text: `箱子裡有 ${A} 瓶運動飲料，平分給 ${B} 個班級後，四年甲班喝掉了 ${C} 瓶，四年甲班還剩幾瓶？`,
-                        nums: [A, B, C],
-                        step1Str: `${A} ÷ ${B} = ${mid}`,
-                        step2Str: `${mid} - ${C} = ${ans}`,
-                        combinedStr: `${A} ÷ ${B} - ${C} = ${ans}`,
-                        step1Nums: [A, B], step1Ans: mid, step2OtherNum: C, finalAns: ans, unit: '瓶'
                     });
                 }
             },
@@ -1535,8 +1341,6 @@
                     });
                 }
             },
-
-            // --- 結構 3: A × B + C = ans ---
             {
                 category: 'no_brackets',
                 build: () => {
@@ -1562,67 +1366,6 @@
             {
                 category: 'no_brackets',
                 build: () => {
-                    const A = getRandomInt(12, 36);
-                    const B = getRandomInt(4, 9);
-                    const C = getRandomInt(8, 30);
-                    const mid = A * B;
-                    const ans = mid + C;
-                    const text = pick([
-                        `一箱汽水有 ${A} 罐，雜貨店倉庫裡有 ${B} 箱，架上還有散裝的 ${C} 罐，店裡共有幾罐汽水？`,
-                        `一打雞蛋有 ${A} 顆，早餐店買了 ${B} 盒，冰箱原本還剩下 ${C} 顆，現在廚房裡共有幾顆雞蛋？`
-                    ]);
-                    const unit = text.includes('雞蛋') ? '顆' : '罐';
-                    return makeProblem({
-                        text, nums: [A, B, C],
-                        step1Str: `${A} × ${B} = ${mid}`,
-                        step2Str: `${mid} + ${C} = ${ans}`,
-                        combinedStr: `${A} × ${B} + ${C} = ${ans}`,
-                        step1Nums: [A, B], step1Ans: mid, step2OtherNum: C, finalAns: ans, unit
-                    });
-                }
-            },
-            {
-                category: 'no_brackets',
-                build: () => {
-                    const place = pick(['遊樂園', '動物園', '科學館', '海洋公園']);
-                    const A = getRandomInt(20, 65);
-                    const B = getRandomInt(3, 7);
-                    const C = getRandomInt(30, 120);
-                    const mid = A * B;
-                    const ans = mid + C;
-                    return makeProblem({
-                        text: `${place}兒童票一張 ${A} 元，成人票一張 ${C} 元，媽媽帶 ${B} 個小孩入園，買門票共要付多少元？`,
-                        nums: [A, C, B],
-                        step1Str: `${A} × ${B} = ${mid}`,
-                        step2Str: `${mid} + ${C} = ${ans}`,
-                        combinedStr: `${A} × ${B} + ${C} = ${ans}`,
-                        step1Nums: [A, B], step1Ans: mid, step2OtherNum: C, finalAns: ans, unit: '元'
-                    });
-                }
-            },
-            {
-                category: 'no_brackets',
-                build: () => {
-                    const A = getRandomInt(25, 60);
-                    const B = getRandomInt(3, 7);
-                    const C = getRandomInt(80, 150);
-                    const mid = A * B;
-                    const ans = mid + C;
-                    return makeProblem({
-                        text: `租借腳踏車基本費為 ${C} 元，每多騎一小時加收 ${A} 元，爸爸加騎了 ${B} 小時，總共要付多少元？`,
-                        nums: [C, A, B],
-                        step1Str: `${A} × ${B} = ${mid}`,
-                        step2Str: `${mid} + ${C} = ${ans}`,
-                        combinedStr: `${C} + ${A} × ${B} = ${ans}`,
-                        step1Nums: [A, B], step1Ans: mid, step2OtherNum: C, finalAns: ans, unit: '元'
-                    });
-                }
-            },
-
-            // --- 結構 4: C - A × B = ans ---
-            {
-                category: 'no_brackets',
-                build: () => {
                     const name = pick(NAMES_KID);
                     const A = getRandomInt(25, 75);
                     const B = getRandomInt(3, 6);
@@ -1639,86 +1382,6 @@
                     });
                 }
             },
-            {
-                category: 'no_brackets',
-                build: () => {
-                    const A = getRandomInt(18, 55);
-                    const B = getRandomInt(3, 7);
-                    const mid = A * B;
-                    const C = mid + getRandomInt(25, 140);
-                    const ans = C - mid;
-                    const text = pick([
-                        `一卷彩帶長 ${C} 公分，佈置教室做花球用掉 ${B} 段，每段長 ${A} 公分，這卷彩帶還剩幾公分？`,
-                        `一桶紅茶原有 ${C} 毫升，客人買了 ${B} 杯，每杯裝 ${A} 毫升，桶裡還剩下幾毫升紅茶？`
-                    ]);
-                    const unit = text.includes('毫升') ? '毫升' : '公分';
-                    return makeProblem({
-                        text, nums: [C, B, A],
-                        step1Str: `${A} × ${B} = ${mid}`,
-                        step2Str: `${C} - ${mid} = ${ans}`,
-                        combinedStr: `${C} - ${A} × ${B} = ${ans}`,
-                        step1Nums: [A, B], step1Ans: mid, step2OtherNum: C, finalAns: ans, unit
-                    });
-                }
-            },
-            {
-                category: 'no_brackets',
-                build: () => {
-                    const name = pick(NAMES_KID);
-                    const A = getRandomInt(12, 28);
-                    const B = getRandomInt(4, 7);
-                    const mid = A * B;
-                    const C = mid + getRandomInt(25, 95);
-                    const ans = C - mid;
-                    return makeProblem({
-                        text: `寒假作業本共有 ${C} 頁，${name}每天寫 ${A} 頁，連續寫了 ${B} 天後，還有幾頁還沒寫完？`,
-                        nums: [C, A, B],
-                        step1Str: `${A} × ${B} = ${mid}`,
-                        step2Str: `${C} - ${mid} = ${ans}`,
-                        combinedStr: `${C} - ${A} × ${B} = ${ans}`,
-                        step1Nums: [A, B], step1Ans: mid, step2OtherNum: C, finalAns: ans, unit: '頁'
-                    });
-                }
-            },
-            // --- 結構 5: C - A ÷ B = ans ---
-            {
-                category: 'no_brackets',
-                build: () => {
-                    const B = getRandomInt(3, 6);
-                    const mid = getRandomInt(85, 220);
-                    const A = B * mid;
-                    const C = mid + getRandomInt(450, 950);
-                    const ans = C - mid;
-                    return makeProblem({
-                        text: `一組 ${B} 杯檸檬汁共有 ${A} 毫升，大瓶加小瓶牛奶共有 ${C} 毫升，小瓶和一杯檸檬汁一樣多，大瓶是幾毫升？`,
-                        nums: [B, A, C],
-                        step1Str: `${A} ÷ ${B} = ${mid}`,
-                        step2Str: `${C} - ${mid} = ${ans}`,
-                        combinedStr: `${C} - ${A} ÷ ${B} = ${ans}`,
-                        step1Nums: [A, B], step1Ans: mid, step2OtherNum: C, finalAns: ans, unit: '毫升'
-                    });
-                }
-            },
-            {
-                category: 'no_brackets',
-                build: () => {
-                    const drink = pick(['優酪乳', '紅茶', '果汁', '拿鐵']);
-                    const B = getRandomInt(3, 6);
-                    const mid = getRandomInt(22, 48);
-                    const A = B * mid;
-                    const C = mid + getRandomInt(6, 22);
-                    const ans = C - mid;
-                    return makeProblem({
-                        text: `超商一瓶${drink}原價 ${C} 元，特價買 ${B} 瓶一組只要 ${A} 元，特價後平均每瓶比原價便宜幾元？`,
-                        nums: [C, B, A],
-                        step1Str: `${A} ÷ ${B} = ${mid}`,
-                        step2Str: `${C} - ${mid} = ${ans}`,
-                        combinedStr: `${C} - ${A} ÷ ${B} = ${ans}`,
-                        step1Nums: [A, B], step1Ans: mid, step2OtherNum: C, finalAns: ans, unit: '元'
-                    });
-                }
-            },
-            // --- 結構 6: A × B - C = ans ---
             {
                 category: 'no_brackets',
                 build: () => {
@@ -1744,8 +1407,20 @@
         ];
 
         function makeProblem(obj) {
+            const defaultSolution = {
+                label: '算法一',
+                step1Str: obj.step1Str,
+                step2Str: obj.step2Str,
+                combinedStr: obj.combinedStr,
+                step1Nums: obj.step1Nums,
+                step1Ans: obj.step1Ans,
+                step2OtherNum: obj.step2OtherNum
+            };
+            const solutions = (obj.solutions && obj.solutions.length > 0) ? obj.solutions : [defaultSolution];
+
             return {
                 ...obj,
+                solutions,
                 quickNums: [...obj.nums],
                 userInputs: { step1: '', step2: '', combined: '' },
                 status: { step1: null, step2: null, combined: null },
@@ -1773,11 +1448,15 @@
             combined: '合併成一個算式'
         };
 
-        // 優先挑選上一輪未抽過的題目模板，讓每次出題都更有新鮮感
         function pickFreshGenerators(poolWithIdx, count) {
             const fresh = shuffleArray(poolWithIdx.filter(item => !lastUsedGenIndices.has(item.genIdx)));
             const stale = shuffleArray(poolWithIdx.filter(item => lastUsedGenIndices.has(item.genIdx)));
-            return [...fresh, ...stale].slice(0, count);
+            const combined = [...fresh, ...stale];
+            const result = [];
+            for (let i = 0; i < count; i++) {
+                result.push(combined[i % combined.length]);
+            }
+            return result;
         }
 
         // ================= 產生 8 題題目 =================
@@ -1788,10 +1467,17 @@
             let selected = [];
 
             if (mode === 'all') {
-                const categories = ['add_sub', 'mul_div', 'brackets', 'no_brackets'];
-                categories.forEach(cat => {
-                    const catPool = indexedPool.filter(item => item.gen.category === cat);
-                    selected.push(...pickFreshGenerators(catPool, 2));
+                // 綜合題型：均衡包含五大題型（含 2 題看圖列式雙解法）
+                const quotas = [
+                    { cat: 'bar_diagram', count: 2 },
+                    { cat: 'add_sub', count: 2 },
+                    { cat: 'mul_div', count: 2 },
+                    { cat: 'brackets', count: 1 },
+                    { cat: 'no_brackets', count: 1 }
+                ];
+                quotas.forEach(q => {
+                    const catPool = indexedPool.filter(item => item.gen.category === q.cat);
+                    selected.push(...pickFreshGenerators(catPool, q.count));
                 });
                 selected = shuffleArray(selected);
             } else {
@@ -1820,8 +1506,15 @@
                 const card = document.createElement('div');
                 card.className = 'question-container relative flex flex-col p-2.5 border-b-2 border-orange-200 bg-white h-full';
 
-                // 將題目中的數字加粗
-                const highlightedText = data.text.replace(/(\d+)/g, '<span class="font-bold text-gray-900">$1</span>');
+                // 僅對純文字片段中的數字加粗，避免破壞內嵌 HTML 標籤屬性
+                const highlightedText = data.text
+                    .split(/(<[^>]+>)/g)
+                    .map(part => part.startsWith('<') ? part : part.replace(/(\d+)/g, '<span class="font-bold text-gray-900">$1</span>'))
+                    .join('');
+
+                const diagramHTML = data.diagramSvg ? `
+                    <div class="diagram-wrapper">${data.diagramSvg}</div>
+                ` : '';
 
                 // 網頁互動區 HTML（PDF 模式會自動隱藏）
                 const interactiveHTML = isInteractive ? `
@@ -1857,7 +1550,7 @@
                     </div>
                 ` : '';
 
-                // PDF 題目卷空白作答區 HTML（字體小、行距寬敞方便手寫）
+                // PDF 題目卷空白作答區 HTML
                 const pdfBlankHTML = `
                     <div class="pdf-only pdf-blank-steps">
                         <div class="pdf-step-row">先算：</div>
@@ -1870,20 +1563,40 @@
                     </div>
                 `;
 
-                // 解答區塊 HTML（網頁顯示紅色系，PDF 解答卷自動轉白底黑字）
-                const answerHTML = `
-                    <div id="answer-${qIdx}" class="answer-content bg-red-50 rounded-lg p-2 mt-2 border border-red-200 text-red-900 text-xs leading-relaxed ${data.showAnswer ? 'show' : ''}">
+                // 解答區塊 HTML：若該題有兩種合理算法，同時呈現【算法一】與【算法二】
+                const hasMultiple = data.solutions && data.solutions.length > 1;
+                let solutionsInnerHTML = '';
+
+                if (hasMultiple) {
+                    solutionsInnerHTML = data.solutions.map((sol, sIdx) => `
+                        <div class="${sIdx > 0 ? 'mt-1 pt-1 border-t border-red-200/80' : ''}">
+                            <div class="font-bold text-red-700">【${sol.label}】</div>
+                            <div>先算：${sol.step1Str} ／ 再算：${sol.step2Str}</div>
+                            <div>合併成一個算式：${sol.combinedStr}</div>
+                        </div>
+                    `).join('') + `<div class="font-bold mt-0.5 text-right">答：${data.finalAns} ${data.unit}</div>`;
+                } else {
+                    solutionsInnerHTML = `
                         <div><span class="font-bold text-red-700">先算：</span>${data.step1Str}</div>
                         <div><span class="font-bold text-red-700">再算：</span>${data.step2Str}</div>
                         <div><span class="font-bold text-red-700">合併成一個算式：</span>${data.combinedStr}</div>
                         <div class="font-bold mt-0.5 text-right">答：${data.finalAns} ${data.unit}</div>
+                    `;
+                }
+
+                const answerHTML = `
+                    <div id="answer-${qIdx}" class="answer-content ${hasMultiple ? 'has-alt-solution' : ''} bg-red-50 rounded-lg p-2 mt-2 border border-red-200 text-red-900 text-xs leading-relaxed ${data.showAnswer ? 'show' : ''}">
+                        ${solutionsInnerHTML}
                     </div>
                 `;
 
                 card.innerHTML = `
-                    <div class="flex items-start gap-1">
-                        <span class="q-num">${data.index}.</span>
-                        <p class="q-text text-gray-800 text-[0.98rem] leading-relaxed flex-grow text-justify">${highlightedText}</p>
+                    <div class="flex flex-col">
+                        <div class="flex items-start gap-1">
+                            <span class="q-num">${data.index}.</span>
+                            <p class="q-text text-gray-800 text-[0.98rem] leading-relaxed flex-grow text-justify">${highlightedText}</p>
+                        </div>
+                        ${diagramHTML}
                     </div>
                     ${interactiveHTML}
                     ${pdfBlankHTML}
@@ -1964,13 +1677,19 @@
                     quickNumsEl.appendChild(btn);
                 });
 
-                if (activeField === 'step2' && !q.quickNums.includes(q.step1Ans)) {
-                    const midBtn = document.createElement('button');
-                    midBtn.type = 'button';
-                    midBtn.textContent = `${q.step1Ans} (先算)`;
-                    midBtn.className = 'bg-emerald-50 hover:bg-emerald-100 active:scale-95 text-emerald-800 border border-emerald-300 font-bold text-xs px-2 py-0.5 rounded-md transition-transform';
-                    midBtn.onclick = () => kbInsert(String(q.step1Ans));
-                    quickNumsEl.appendChild(midBtn);
+                // 在「再算」格中，提供所有可能算法的中間結果作為快選按鈕
+                if (activeField === 'step2') {
+                    const uniqueStep1Ans = [...new Set((q.solutions || []).map(s => s.step1Ans))];
+                    uniqueStep1Ans.forEach(midVal => {
+                        if (!q.quickNums.includes(midVal)) {
+                            const midBtn = document.createElement('button');
+                            midBtn.type = 'button';
+                            midBtn.textContent = `${midVal} (先算)`;
+                            midBtn.className = 'bg-emerald-50 hover:bg-emerald-100 active:scale-95 text-emerald-800 border border-emerald-300 font-bold text-xs px-2 py-0.5 rounded-md transition-transform';
+                            midBtn.onclick = () => kbInsert(String(midVal));
+                            quickNumsEl.appendChild(midBtn);
+                        }
+                    });
                 }
             }
         }
@@ -2104,7 +1823,7 @@
             }
         });
 
-        // ================= 智慧算式批改引擎 =================
+        // ================= 智慧算式批改引擎（支援雙解法自動比對） =================
         function normalizeExpr(str) {
             return str
                 .replace(/\s+/g, '')
@@ -2161,13 +1880,27 @@
 
         function evaluateQuestion(qIdx) {
             const q = currentQuestionsData[qIdx];
-            const step1ExpectedNums = [...q.step1Nums].sort((a, b) => a - b);
-            const step2ExpectedNums = [q.step1Ans, q.step2OtherNum].sort((a, b) => a - b);
             const combinedExpectedNums = [...q.nums].sort((a, b) => a - b);
+            const combOk = validateEquation(q.userInputs.combined, q.finalAns, combinedExpectedNums);
 
-            q.status.step1 = validateEquation(q.userInputs.step1, q.step1Ans, step1ExpectedNums);
-            q.status.step2 = validateEquation(q.userInputs.step2, q.finalAns, step2ExpectedNums);
-            q.status.combined = validateEquation(q.userInputs.combined, q.finalAns, combinedExpectedNums);
+            // 比對所有合法解法（算法一、算法二），擇優採用最符合學生列式思路的解法
+            let bestEval = { score: -1, step1: false, step2: false, combined: combOk };
+
+            q.solutions.forEach(sol => {
+                const s1Nums = [...sol.step1Nums].sort((a, b) => a - b);
+                const s2Nums = [sol.step1Ans, sol.step2OtherNum].sort((a, b) => a - b);
+                const s1Ok = validateEquation(q.userInputs.step1, sol.step1Ans, s1Nums);
+                const s2Ok = validateEquation(q.userInputs.step2, q.finalAns, s2Nums);
+                const score = (s1Ok ? 2 : 0) + (s2Ok ? 2 : 0) + (combOk ? 1 : 0);
+
+                if (score > bestEval.score) {
+                    bestEval = { score, step1: s1Ok, step2: s2Ok, combined: combOk };
+                }
+            });
+
+            q.status.step1 = bestEval.step1;
+            q.status.step2 = bestEval.step2;
+            q.status.combined = bestEval.combined;
 
             FIELD_ORDER.forEach(f => refreshSlotDisplay(qIdx, f));
             const isAllRight = q.status.step1 && q.status.step2 && q.status.combined;
@@ -2256,7 +1989,6 @@
             document.body.style.overflow = 'hidden';
 
             renderPreviewSheet();
-            // 等畫面渲染出容器寬度後自動調整至適中縮放
             requestAnimationFrame(() => fitPreviewToScreen());
         }
 
@@ -2284,7 +2016,6 @@
                 tabA.className = 'px-3 py-1 rounded-md text-slate-300 hover:text-white transition-colors';
             }
 
-            // 複製實際試卷內容並套用完全相同的 .pdf-mode 樣式，達成 100% 所見即所得
             const source = document.getElementById('printable-content');
             const clone = source.cloneNode(true);
             clone.id = 'pdf-preview-clone';
@@ -2294,10 +2025,8 @@
                 clone.classList.add('is-answer-sheet');
             }
 
-            // 移除複製節點中重複的 id 以避免干擾主畫面
             clone.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
 
-            // 更新預覽標題與解答顯示狀態
             clone.querySelectorAll('.paper-title').forEach(el => {
                 if (previewIncludeAnswers) {
                     el.innerText = '四則運算應用題練習卷 (解答)';
@@ -2350,7 +2079,6 @@
             const sheetH = clone.offsetHeight || 1118;
 
             host.style.transform = `scale(${previewZoom})`;
-            // 同步調整外層高度與寬度，避免縮放後下方留白過大或捲軸不準
             wrapper.style.width = `${Math.ceil(sheetW * previewZoom)}px`;
             wrapper.style.height = `${Math.ceil(sheetH * previewZoom)}px`;
 
