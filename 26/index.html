@@ -1,0 +1,2214 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>一字多音注音測驗卷產生器（A4 橫向對切版）</title>
+    <!-- 載入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 載入 Google Fonts: Inter、Noto Sans TC 與 Noto Serif TC 作為跨平台備用字體 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        /* =========================================================
+           基礎介面與版面變數設定
+           ========================================================= */
+        :root {
+            --paper-margin: 6mm;
+            --q-font-size: 16pt;
+            --target-font-size: 20pt;
+            --q-line-height: 18pt;
+            --q-gap: 4.5pt;
+            --box-scale: 1.25;
+            --worksheet-font: "DFKai-SB", "BiauKai", "標楷體", "Noto Serif TC", serif;
+        }
+
+        body {
+            font-family: "Inter", "Noto Sans TC", sans-serif;
+            background-color: #f1f5f9;
+            color: #1e293b;
+        }
+
+        /* =========================================================
+           A4 橫向考卷容器 (297mm x 210mm)
+           ========================================================= */
+        .preview-stage {
+            overflow-x: auto;
+            padding: 16px;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+        }
+
+        .a4-sheet {
+            width: 297mm;
+            height: 210mm;
+            background: #ffffff;
+            box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.08);
+            display: flex;
+            flex-direction: row;
+            position: relative;
+            box-sizing: border-box;
+            flex-shrink: 0;
+            overflow: hidden;
+            transform-origin: top center;
+        }
+
+        /* 左右各一半 (148.5mm x 210mm = A5 直式) */
+        .half-page {
+            width: 148.5mm;
+            height: 210mm;
+            padding: var(--paper-margin);
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            font-family: var(--worksheet-font);
+            color: #000000;
+            overflow: hidden;
+        }
+
+        /* 中央裁切虛線 */
+        .cut-line {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: 148.5mm;
+            width: 0;
+            border-left: 1px dashed #94a3b8;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .cut-scissor-top, .cut-scissor-bottom {
+            position: absolute;
+            left: -7px;
+            font-size: 11px;
+            color: #64748b;
+            background: #ffffff;
+            line-height: 1;
+            padding: 2px 0;
+        }
+        .cut-scissor-top { top: 4mm; }
+        .cut-scissor-bottom { bottom: 4mm; }
+
+        /* =========================================================
+           考卷標頭 (精簡不佔空間)
+           ========================================================= */
+        .sheet-header {
+            border-bottom: 1.2pt solid #000000;
+            padding-bottom: 3pt;
+            margin-bottom: 5pt;
+            flex-shrink: 0;
+        }
+
+        .sheet-title-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 3pt;
+        }
+
+        .sheet-title {
+            font-size: 12.5pt;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            line-height: 1.2;
+        }
+
+        .ans-badge {
+            color: #dc2626;
+            font-size: 10.5pt;
+            font-weight: 700;
+            margin-left: 4pt;
+        }
+
+        .sheet-subtitle {
+            font-size: 8.5pt;
+            color: #333333;
+            font-weight: 500;
+        }
+
+        .sheet-meta-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            font-size: 9.5pt;
+            line-height: 1.3;
+            gap: 4pt;
+        }
+
+        .meta-blank {
+            display: inline-block;
+            border-bottom: 0.8pt solid #000000;
+            min-width: 14mm;
+            height: 10pt;
+            vertical-align: bottom;
+        }
+
+        .meta-blank-sm { min-width: 7mm; }
+        .meta-blank-md { min-width: 17mm; }
+        .meta-blank-score { min-width: 11mm; }
+
+        /* =========================================================
+           題目清單與一字多音填寫框
+           ========================================================= */
+        .questions-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: var(--q-gap);
+        }
+
+        .question-item {
+            display: flex;
+            align-items: baseline;
+            font-size: var(--q-font-size);
+            line-height: var(--q-line-height);
+            word-break: break-all;
+            position: relative;
+        }
+
+        .q-num {
+            font-size: calc(var(--q-font-size) * 0.85);
+            font-weight: 700;
+            min-width: 1.75em;
+            flex-shrink: 0;
+            font-family: "Inter", "Noto Sans TC", sans-serif;
+            color: #111111;
+        }
+
+        .q-text {
+            flex: 1;
+            letter-spacing: 0.02em;
+        }
+
+        /* 多音字與右側注音框群組（防止字與注音框被換行拆開） */
+        .poly-group {
+            display: inline-flex;
+            align-items: center;
+            vertical-align: middle;
+            margin: 0 3pt 0 1.5pt;
+            line-height: 1;
+        }
+
+        /* 多音字本體：更大、更粗、明顯 */
+        .poly-char {
+            font-size: var(--target-font-size);
+            font-weight: 700;
+            line-height: 1;
+            padding: 0 1pt;
+            border-bottom: 1.5pt solid #000000;
+            color: #000000;
+        }
+
+        /* 右側留給學生填寫注音的空格框（加大加寬，方便孩子手寫） */
+        .zhuyin-box {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: calc(var(--target-font-size) * 1.25 * var(--box-scale));
+            height: calc(var(--target-font-size) * 1.55 * var(--box-scale));
+            border: 1.1pt solid #222222;
+            border-radius: 3pt;
+            margin-left: 2.5pt;
+            background-color: #ffffff;
+            position: relative;
+            box-sizing: border-box;
+            flex-shrink: 0;
+        }
+
+        /* 解答模式：直式注音排版 */
+        .zhuyin-ans {
+            display: inline-flex;
+            flex-direction: row;
+            align-items: center;
+            justify-content: center;
+            color: #dc2626;
+            font-family: "DFKai-SB", "BiauKai", "標楷體", "Noto Sans TC", sans-serif;
+            font-weight: 700;
+            line-height: 0.95;
+            font-size: calc(var(--target-font-size) * 0.44 * var(--box-scale));
+        }
+
+        .zhuyin-symbols {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .zhuyin-light-tone {
+            font-size: 0.95em;
+            line-height: 0.5;
+            margin-bottom: 1px;
+        }
+
+        .zhuyin-tone {
+            font-size: 0.85em;
+            margin-left: 0.5px;
+            align-self: flex-end;
+            margin-bottom: 2px;
+        }
+
+        /* 螢幕預覽時隱藏未切換到的頁面 */
+        .screen-hidden {
+            display: none;
+        }
+
+        /* =========================================================
+           列印專用樣式 (@media print)
+           ========================================================= */
+        @page {
+            size: A4 landscape;
+            margin: 0;
+        }
+
+        @media print {
+            html, body {
+                width: 297mm;
+                height: auto !important;
+                min-height: 0 !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                background: #ffffff !important;
+                overflow: visible !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+
+            .no-print {
+                display: none !important;
+            }
+
+            .preview-stage {
+                padding: 0 !important;
+                margin: 0 !important;
+                overflow: visible !important;
+                display: block !important;
+            }
+
+            .a4-sheet {
+                width: 297mm !important;
+                height: 209.5mm !important;
+                margin: 0 !important;
+                box-shadow: none !important;
+                transform: none !important;
+                overflow: hidden !important;
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
+            }
+
+            /* 雙頁模式：第 1 頁強制輸出題目卷並分頁，第 2 頁強制輸出解答卷 */
+            body.print-both-pages #a4Sheet {
+                display: flex !important;
+                page-break-after: always !important;
+                break-after: page !important;
+            }
+
+            body.print-both-pages #a4AnswerSheet {
+                display: flex !important;
+                page-break-after: avoid !important;
+                break-after: avoid !important;
+            }
+
+            /* 單頁模式：僅輸出目前預覽中的那一頁 */
+            body:not(.print-both-pages) .screen-hidden {
+                display: none !important;
+            }
+
+            body:not(.print-both-pages) .a4-sheet {
+                page-break-after: avoid !important;
+                break-after: avoid !important;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col print-both-pages">
+    <!-- =========================================================
+         頂部導覽與主要功能列 (列印時自動隱藏)
+         ========================================================= -->
+    <header class="no-print bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-lg shadow-sm">
+                    音
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold text-slate-800 leading-tight">一字多音注音測驗卷產生器</h1>
+                    <p class="text-xs text-slate-500">A4 橫向左右對切（1 頁印 2 份）‧ 每卷 10 題共 100 分</p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <button id="btnFocusCustom" class="px-3.5 py-2 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-700 font-medium text-sm transition flex items-center gap-1.5 border border-violet-200" title="自行輸入想考的國字來出題">
+                    <span>✏️</span> 自行出題
+                </button>
+                <button id="btnRandomPaired" class="px-3.5 py-2 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-medium text-sm transition flex items-center gap-1.5 border border-indigo-200" title="挑選 5 組多音字，每組各出 2 種不同讀音，共 10 題">
+                    <span>🎲</span> 隨機抽 10 題（成對）
+                </button>
+                <button id="btnRandomAny" class="px-3.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium text-sm transition flex items-center gap-1.5" title="從題庫完全隨機抽取 10 題">
+                    <span>🔀</span> 完全隨機
+                </button>
+                <button id="btnOpenBank" class="px-3.5 py-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-medium text-sm transition flex items-center gap-1.5 border border-emerald-200">
+                    <span>📚</span> 題庫選題 / 匯入 (<span id="bankCountBadge">0</span>)
+                </button>
+                <button id="btnToggleAnswer" class="px-3.5 py-2 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 font-medium text-sm transition flex items-center gap-1.5 border border-amber-200">
+                    <span>👁️</span> <span id="answerBtnLabel">顯示解答</span>
+                </button>
+                <button id="btnPrint" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-sm transition flex items-center gap-1.5">
+                    <span>🖨️</span> <span id="printBtnLabel">列印 / 匯出 PDF（題目+解答）</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- =========================================================
+         版面微調與自行出題控制列 (列印時自動隱藏)
+         ========================================================= -->
+    <section class="no-print bg-slate-50 border-b border-slate-200">
+        <div class="max-w-7xl mx-auto px-4 py-3">
+            <!-- 出題來源切換列（現成題庫 vs. AI API 即時出題） -->
+            <div class="mb-3 p-2.5 rounded-xl bg-white border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-bold text-slate-600">出題來源：</span>
+                    <div class="inline-flex rounded-lg bg-slate-100 p-1 border border-slate-200">
+                        <button type="button" id="btnModeBank" class="px-3 py-1 rounded-md text-xs font-bold bg-indigo-600 text-white shadow-xs transition">
+                            📚 現成題庫（即時）
+                        </button>
+                        <button type="button" id="btnModeAi" class="px-3 py-1 rounded-md text-xs font-bold text-slate-600 hover:text-slate-900 transition">
+                            ✨ AI 即時出題（API 現場造句）
+                        </button>
+                    </div>
+                    <span id="aiModeBadge" class="hidden text-xs text-fuchsia-700 bg-fuchsia-50 border border-fuchsia-200 px-2.5 py-1 rounded-full font-medium">
+                        ⚡ 已啟用 AI 現場造句：每次抽題或自行輸入任何多音字皆會即時編寫全新句子
+                    </span>
+                </div>
+                <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer select-none" title="開啟後，AI 現場產生的全新例句會自動存入您的題庫，讓同一個讀音累積更多句子">
+                    <input type="checkbox" id="chkSaveAiToBank" checked class="rounded accent-fuchsia-600">
+                    <span>AI 新出的句子自動存入題庫</span>
+                </label>
+            </div>
+
+            <!-- AI 出題載入中狀態提示列 -->
+            <div id="aiLoadingBanner" class="hidden mb-3 px-4 py-2.5 rounded-xl bg-fuchsia-50 border border-fuchsia-200 text-fuchsia-800 text-xs font-semibold flex items-center gap-2.5">
+                <svg class="animate-spin h-4 w-4 text-fuchsia-600 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                <span id="aiLoadingText">AI 正在依據教育部審訂標準現場編寫全新一字多音句子，請稍候...</span>
+            </div>
+
+            <!-- 自行出題專區（連續輸入國字，免逗號免換行） -->
+            <div id="customQuizPanel" class="mb-3 p-3 rounded-xl bg-violet-50/70 border border-violet-200">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <div class="flex items-center gap-2">
+                        <span class="text-sm font-bold text-violet-900">✏️ 自行出題</span>
+                        <span class="text-xs text-violet-700">直接連續輸入國字（不用逗號、頓號或換行），未滿 10 題將自動從未出題庫隨機補足</span>
+                    </div>
+                    <div class="flex items-center gap-3 text-xs">
+                        <label class="inline-flex items-center gap-1.5 text-violet-900 cursor-pointer select-none" title="勾選後，輸入的每個字會盡量各出 2 種不同讀音（例如輸入 5 個字即出滿 10 題）">
+                            <input type="checkbox" id="chkCustomPaired" class="rounded accent-violet-600">
+                            <span>每字成對出 2 音</span>
+                        </label>
+                        <button type="button" id="btnToggleAvailableChars" class="text-violet-700 hover:text-violet-900 underline font-medium">
+                            查看題庫可用字 ▾
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                    <div class="relative flex-1">
+                        <input type="text" id="inputCustomChars" placeholder="請直接連續輸入國字，例如：盛背匙行長（輸入 2 個字會自動補 8 題隨機）"
+                            class="w-full pl-3 pr-16 py-2 text-sm bg-white border border-violet-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500 tracking-widest">
+                        <span id="customCharCount" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-violet-600 bg-violet-50 px-1.5 py-0.5 rounded">0 字</span>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button type="button" id="btnGenerateCustom" class="px-4 py-2 rounded-lg bg-violet-600 hover:bg-violet-700 text-white font-semibold text-sm shadow-sm transition">
+                            ✨ 立即出題
+                        </button>
+                        <button type="button" id="btnClearCustom" class="px-3 py-2 rounded-lg bg-white hover:bg-slate-100 text-slate-600 border border-slate-300 text-sm font-medium transition">
+                            清除
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 自行出題結果回饋提示 -->
+                <div id="customQuizHint" class="hidden mt-2 text-xs font-medium"></div>
+
+                <!-- 可折疊的題庫可用字快選列 -->
+                <div id="availableCharsBox" class="hidden mt-2.5 pt-2.5 border-t border-violet-200/80">
+                    <p class="text-xs text-violet-800 mb-1.5">點擊下方題庫中的多音字可快速加入輸入框：</p>
+                    <div id="availableCharsList" class="flex flex-wrap gap-1.5"></div>
+                </div>
+            </div>
+
+            <!-- 第一排核心參數微調 -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+                <!-- 考卷標題 -->
+                <div class="lg:col-span-2">
+                    <label for="inputTitle" class="block text-xs font-semibold text-slate-600 mb-1">考卷標題</label>
+                    <input type="text" id="inputTitle" value="國語「一字多音」注音測驗"
+                        class="w-full px-3 py-1.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+
+                <!-- 題目字型大小 -->
+                <div>
+                    <div class="flex justify-between text-xs font-semibold text-slate-600 mb-1">
+                        <label for="rangeFontSize">題目字型</label>
+                        <span id="valFontSize" class="text-indigo-600">16pt</span>
+                    </div>
+                    <input type="range" id="rangeFontSize" min="13" max="20" step="0.5" value="16" class="w-full accent-indigo-600">
+                </div>
+
+                <!-- 多音字體大小 -->
+                <div>
+                    <div class="flex justify-between text-xs font-semibold text-slate-600 mb-1">
+                        <label for="rangeTargetSize">多音字大小</label>
+                        <span id="valTargetSize" class="text-indigo-600">20pt</span>
+                    </div>
+                    <input type="range" id="rangeTargetSize" min="16" max="26" step="0.5" value="20" class="w-full accent-indigo-600">
+                </div>
+
+                <!-- 行距 -->
+                <div>
+                    <div class="flex justify-between text-xs font-semibold text-slate-600 mb-1">
+                        <label for="rangeLineHeight">題目行距</label>
+                        <span id="valLineHeight" class="text-indigo-600">18pt</span>
+                    </div>
+                    <input type="range" id="rangeLineHeight" min="16" max="28" step="0.5" value="18" class="w-full accent-indigo-600">
+                </div>
+
+                <!-- 頁邊距 -->
+                <div>
+                    <div class="flex justify-between text-xs font-semibold text-slate-600 mb-1">
+                        <label for="rangeMargin">頁面邊界</label>
+                        <span id="valMargin" class="text-indigo-600">6mm</span>
+                    </div>
+                    <input type="range" id="rangeMargin" min="4" max="12" step="0.5" value="6" class="w-full accent-indigo-600">
+                </div>
+            </div>
+
+            <!-- 第二排輔助選項、本輪輪替進度與溢位偵測 -->
+            <div class="mt-2.5 pt-2.5 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
+                <div class="flex flex-wrap items-center gap-4">
+                    <div class="flex items-center gap-1.5">
+                        <label for="selectFont" class="font-semibold">字體：</label>
+                        <select id="selectFont" class="bg-white border border-slate-300 rounded-md px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="kai" selected>標楷體（國小考卷推薦）</option>
+                            <option value="sans">黑體（Noto Sans TC）</option>
+                            <option value="serif">明體（Noto Serif TC）</option>
+                        </select>
+                    </div>
+
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                        <input type="checkbox" id="chkCutLine" checked class="rounded accent-indigo-600">
+                        <span>顯示中央裁切虛線</span>
+                    </label>
+
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-indigo-800 font-medium" title="勾選後，匯出 PDF 或列印時會自動合併成 2 頁：第 1 頁題目卷、第 2 頁解答卷">
+                        <input type="checkbox" id="chkPrintWithAnswer" checked class="rounded accent-indigo-600">
+                        <span>匯出 PDF 含第 2 頁解答卷</span>
+                    </label>
+
+                    <div class="flex items-center gap-1.5">
+                        <label for="rangeBoxScale" class="font-semibold text-indigo-700">注音格大小：</label>
+                        <input type="range" id="rangeBoxScale" min="90" max="160" step="5" value="125" class="w-24 accent-indigo-600">
+                        <span id="valBoxScale" class="w-10 text-indigo-700 font-semibold">125%</span>
+                    </div>
+
+                    <div class="flex items-center gap-1.5">
+                        <label for="rangeScale" class="font-semibold">預覽縮放：</label>
+                        <input type="range" id="rangeScale" min="50" max="110" step="5" value="85" class="w-24 accent-slate-600">
+                        <span id="valScale" class="w-9 text-slate-700 font-medium">85%</span>
+                    </div>
+                </div>
+
+                <!-- 右側狀態列：本輪出題進度 + 即時版面安全檢查提示 -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-medium">
+                        <span>🔁</span>
+                        <span>本輪進度：<strong id="rotationProgress">0 / 0</strong> 題</span>
+                        <button type="button" id="btnResetRotation" class="ml-1 px-1.5 py-0.5 rounded bg-white hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[11px] font-semibold transition" title="清空已出題紀錄，從頭開始新一輪">
+                            重置輪替
+                        </button>
+                    </div>
+                    <div id="overflowStatus" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium">
+                        <span>✅</span> 版面檢查正常（不超出 A4 單頁範圍）
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- =========================================================
+         A4 橫向即時預覽區 (列印時僅輸出此區塊內的 .a4-sheet)
+         ========================================================= -->
+    <main class="flex-1 preview-stage" id="previewStage">
+        <!-- 第 1 頁：題目卷 -->
+        <div class="a4-sheet" id="a4Sheet">
+            <!-- 左半頁 -->
+            <div class="half-page" id="leftHalf"></div>
+
+            <!-- 中央裁切線 -->
+            <div class="cut-line">
+                <span class="cut-scissor-top">✂</span>
+                <span class="cut-scissor-bottom">✂</span>
+            </div>
+
+            <!-- 右半頁（與左半頁完全相同） -->
+            <div class="half-page" id="rightHalf"></div>
+        </div>
+
+        <!-- 第 2 頁：解答卷（預設螢幕隱藏，點擊「顯示解答」可預覽；匯出 PDF 時自動接在第 2 頁） -->
+        <div class="a4-sheet screen-hidden" id="a4AnswerSheet">
+            <!-- 左半頁解答 -->
+            <div class="half-page" id="ansLeftHalf"></div>
+
+            <!-- 中央裁切線 -->
+            <div class="cut-line">
+                <span class="cut-scissor-top">✂</span>
+                <span class="cut-scissor-bottom">✂</span>
+            </div>
+
+            <!-- 右半頁解答（與左半頁完全相同） -->
+            <div class="half-page" id="ansRightHalf"></div>
+        </div>
+    </main>
+
+    <!-- =========================================================
+         底部使用提示與版權頁尾 (列印時自動隱藏)
+         ========================================================= -->
+    <footer class="no-print py-3 px-4 text-center text-xs text-slate-500 border-t border-slate-200 bg-white">
+        💡 列印小提醒：點擊「列印 / 匯出 PDF」後，系統會自動產生 <strong>2 頁同檔（第 1 頁題目、第 2 頁解答）</strong>；請在瀏覽器列印視窗中確認「版面配置」為 <strong>橫向 (Landscape)</strong>、「邊界」設為 <strong>無 (None)</strong>、「縮放」為 <strong>100% / 預設</strong>。
+    </footer>
+
+    <!-- 專屬版權宣告頁尾 (列印時隱藏，乾淨單行設計) -->
+    <div class="no-print text-center text-gray-400 text-sm py-3 tracking-wider bg-white">
+        &copy; 谷宗芸老師設計 / AI 輔助生成
+    </div>
+
+    <!-- =========================================================
+         題庫管理與網路題目匯入 Modal (列印時隱藏)
+         ========================================================= -->
+    <div id="bankModal" class="no-print fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
+            <!-- Modal Header -->
+            <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-800">📚 一字多音題庫管理與匯入</h2>
+                    <p class="text-xs text-slate-500">可勾選指定 10 題出卷，或批次貼上您從網路收集的一字多音題目</p>
+                </div>
+                <button id="btnCloseBank" class="w-8 h-8 rounded-lg hover:bg-slate-200 flex items-center justify-center text-slate-500 text-lg font-bold transition">✕</button>
+            </div>
+
+            <!-- Tabs -->
+            <div class="px-5 pt-3 border-b border-slate-200 flex gap-2 bg-white">
+                <button data-tab="select" class="modal-tab px-4 py-2 text-sm font-semibold border-b-2 border-indigo-600 text-indigo-600">
+                    勾選目前考卷 (<span id="selectedCountTab">10</span>/10)
+                </button>
+                <button data-tab="add" class="modal-tab px-4 py-2 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">
+                    ➕ 新增 / 批次匯入題目
+                </button>
+                <button data-tab="backup" class="modal-tab px-4 py-2 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">
+                    💾 備份與還原題庫
+                </button>
+            </div>
+
+            <!-- Tab Content: 1. 勾選題目 -->
+            <div id="tab-select" class="tab-panel flex-1 overflow-hidden flex flex-col p-5">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div class="flex items-center gap-2 flex-1 min-w-[200px]">
+                        <input type="text" id="bankSearch" placeholder="搜尋多音字、注音或句子內容（例如：盛、背、匙）..."
+                            class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button id="btnClearSelection" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700">清空已選</button>
+                        <button id="btnAutoFill10" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200">自動補足 10 題</button>
+                    </div>
+                </div>
+
+                <div id="bankListContainer" class="flex-1 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100">
+                    <!-- JS 動態產生題庫清單 -->
+                </div>
+            </div>
+
+            <!-- Tab Content: 2. 新增 / 批次匯入 -->
+            <div id="tab-add" class="tab-panel hidden flex-1 overflow-y-auto p-5 space-y-5">
+                <!-- 單題新增表單 -->
+                <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+                    <h3 class="text-sm font-bold text-slate-800 mb-3">單題新增</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">多音字</label>
+                            <input type="text" id="newChar" maxlength="1" placeholder="如：盛"
+                                class="w-full px-3 py-1.5 text-sm bg-white border border-slate-300 rounded-lg">
+                        </div>
+                        <div class="sm:col-span-3">
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">正確注音</label>
+                            <input type="text" id="newZhuyin" placeholder="如：ㄔㄥˊ"
+                                class="w-full px-3 py-1.5 text-sm bg-white border border-slate-300 rounded-lg">
+                        </div>
+                        <div class="sm:col-span-7">
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">句子（請用【】框出多音字）</label>
+                            <input type="text" id="newSentence" placeholder="如：晚餐時間，我幫大家【盛】了滿滿一碗飯。"
+                                class="w-full px-3 py-1.5 text-sm bg-white border border-slate-300 rounded-lg">
+                        </div>
+                    </div>
+                    <div class="mt-3 flex justify-end">
+                        <button id="btnAddSingle" class="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition">
+                            新增至題庫
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 批次貼上匯入 -->
+                <div class="bg-emerald-50/60 p-4 rounded-xl border border-emerald-200">
+                    <h3 class="text-sm font-bold text-emerald-900 mb-1">批次貼上匯入（收集網路題目專用）</h3>
+                    <p class="text-xs text-emerald-800 mb-2">
+                        每行一題，格式為：<code class="bg-white px-1.5 py-0.5 rounded border border-emerald-200">多音字 | 注音 | 包含【多音字】的句子</code>（若句子裡已用【】框出多音字，系統也能自動辨識多音字！）
+                    </p>
+                    <textarea id="bulkImportText" rows="6" placeholder="範例：&#10;盛 | ㄔㄥˊ | 媽媽正在廚房裡【盛】飯。&#10;盛 | ㄕㄥˋ | 公園裡的櫻花【盛】開得很美。&#10;背 | ㄅㄟ | 弟弟自己【背】書包去上學。"
+                        class="w-full p-3 text-sm bg-white border border-emerald-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono"></textarea>
+                    <div class="mt-3 flex items-center justify-between gap-2">
+                        <label class="inline-flex items-center gap-1.5 text-xs text-emerald-900 cursor-pointer">
+                            <input type="checkbox" id="chkUseImportedNow" checked class="rounded accent-emerald-600">
+                            <span>匯入後直接將前 10 題套用到考卷</span>
+                        </label>
+                        <button id="btnBulkImport" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium transition">
+                            開始批次匯入
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab Content: 3. 備份與還原 -->
+            <div id="tab-backup" class="tab-panel hidden flex-1 overflow-y-auto p-5 space-y-4">
+                <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+                    <h3 class="text-sm font-bold text-slate-800">匯出 / 匯入完整題庫（JSON）</h3>
+                    <p class="text-xs text-slate-600">您的自訂題目會自動儲存在此瀏覽器中。若要換電腦使用，可將題庫匯出成檔案備份。</p>
+                    <div class="flex flex-wrap gap-2">
+                        <button id="btnExportJson" class="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium">
+                            ⬇️ 下載題庫 JSON 檔
+                        </button>
+                        <label class="px-3.5 py-2 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-sm font-medium cursor-pointer">
+                            ⬆️ 載入 JSON 題庫檔
+                            <input type="file" id="inputImportJson" accept=".json" class="hidden">
+                        </label>
+                        <button id="btnResetDefault" class="px-3.5 py-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-sm font-medium ml-auto">
+                            🔄 重設為內建預設題庫
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between">
+                <span class="text-xs text-slate-500">已選取 <strong id="selectedCountFooter" class="text-indigo-600 text-sm">10</strong> / 10 題</span>
+                <button id="btnApplySelection" class="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-sm transition">
+                    套用到考卷並關閉
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         輕量提示訊息 Toast (不使用 alert())
+         ========================================================= -->
+    <div id="toast" class="no-print fixed bottom-5 right-5 z-50 hidden px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium text-white bg-slate-800 transition-all"></div>
+
+    <!-- =========================================================
+         主應用程式邏輯 (JavaScript)
+         ========================================================= -->
+    <script>
+        (function () {
+            'use strict';
+
+            /* ---------------------------------------------------------
+               1. 內建教育部審訂「一字多音」國小國語精選題庫 (204 題 / 102 組)
+               --------------------------------------------------------- */
+            const DEFAULT_BANK = [
+                { id: 'q1', char: '盛', zhuyin: 'ㄔㄥˊ', sentence: '晚餐時間，我幫大家【盛】了滿滿一碗白飯。' },
+                { id: 'q2', char: '盛', zhuyin: 'ㄕㄥˋ', sentence: '春天到了，公園裡的櫻花【盛】開得非常美麗。' },
+                { id: 'q3', char: '背', zhuyin: 'ㄅㄟ', sentence: '弟弟每天早上都自己【背】著書包去上學。' },
+                { id: 'q4', char: '背', zhuyin: 'ㄅㄟˋ', sentence: '寫作業時要挺直【背】部，才不會近視或駝背。' },
+                { id: 'q5', char: '匙', zhuyin: 'ㄔˊ', sentence: '喝玉米濃湯的時候，記得要用湯【匙】慢慢舀。' },
+                { id: 'q6', char: '匙', zhuyin: '˙ㄕ', sentence: '爸爸出門前突然忘記把家門的鑰【匙】放哪了。' },
+                { id: 'q7', char: '行', zhuyin: 'ㄒㄧㄥˊ', sentence: '過馬路時，我們一定要走在【行】人穿越道上。' },
+                { id: 'q8', char: '行', zhuyin: 'ㄏㄤˊ', sentence: '媽媽今天下午要去銀【行】辦理存款手續。' },
+                { id: 'q9', char: '長', zhuyin: 'ㄔㄤˊ', sentence: '這條河流非常【長】，一路流向遙遠的大海。' },
+                { id: 'q10', char: '長', zhuyin: 'ㄓㄤˇ', sentence: '多喝牛奶和多運動，可以幫助小朋友【長】高。' },
+                { id: 'q11', char: '重', zhuyin: 'ㄓㄨㄥˋ', sentence: '這箱書實在太【重】了，我一個人搬不動。' },
+                { id: 'q12', char: '重', zhuyin: 'ㄔㄨㄥˊ', sentence: '這題數學算錯了，我決定擦掉【重】新計算。' },
+                { id: 'q13', char: '數', zhuyin: 'ㄕㄨˋ', sentence: '妹妹最喜歡的科目是【數】學，每次都考很好。' },
+                { id: 'q14', char: '數', zhuyin: 'ㄕㄨˇ', sentence: '夏天的夜晚，我們在院子裡一起【數】星星。' },
+                { id: 'q15', char: '調', zhuyin: 'ㄊㄧㄠˊ', sentence: '天氣變涼了，記得把冷氣的溫度【調】高一點。' },
+                { id: 'q16', char: '調', zhuyin: 'ㄉㄧㄠˋ', sentence: '這首兒歌的曲【調】非常輕快，聽起來很開心。' },
+                { id: 'q17', char: '看', zhuyin: 'ㄎㄢˋ', sentence: '放假的時候，全家一起去電影院【看】動畫片。' },
+                { id: 'q18', char: '看', zhuyin: 'ㄎㄢ', sentence: '奶奶請鄰居阿姨幫忙【看】守家門幾天。' },
+                { id: 'q19', char: '教', zhuyin: 'ㄐㄧㄠ', sentence: '體育老師正在操場上【教】我們如何投籃。' },
+                { id: 'q20', char: '教', zhuyin: 'ㄐㄧㄠˋ', sentence: '下課鐘響了，大家紛紛走出【教】室去玩耍。' },
+                { id: 'q21', char: '倒', zhuyin: 'ㄉㄠˇ', sentence: '昨天的颱風威力很大，把路旁的大樹吹【倒】了。' },
+                { id: 'q22', char: '倒', zhuyin: 'ㄉㄠˋ', sentence: '客人來了，哥哥趕緊幫忙【倒】了一杯熱茶。' },
+                { id: 'q23', char: '轉', zhuyin: 'ㄓㄨㄢˇ', sentence: '走到前面的路口，往右【轉】就會看到圖書館。' },
+                { id: 'q24', char: '轉', zhuyin: 'ㄓㄨㄢˋ', sentence: '遊樂園裡的摩天輪正在空中緩緩地旋【轉】。' },
+                { id: 'q25', char: '差', zhuyin: 'ㄔㄚ', sentence: '這兩張圖片看起來很像，其實有五個【差】別。' },
+                { id: 'q26', char: '差', zhuyin: 'ㄔㄞ', sentence: '爸爸明天要搭高鐵到高雄出【差】兩天。' },
+                { id: 'q27', char: '散', zhuyin: 'ㄙㄢˋ', sentence: '吃飽飯後，爺爺喜歡到河濱公園【散】步。' },
+                { id: 'q28', char: '散', zhuyin: 'ㄙㄢˇ', sentence: '他不小心跌倒，手上的積木全都【散】落一地。' },
+                { id: 'q29', char: '省', zhuyin: 'ㄕㄥˇ', sentence: '離開房間時隨手關燈，可以節【省】許多電力。' },
+                { id: 'q30', char: '省', zhuyin: 'ㄒㄧㄥˇ', sentence: '做錯事情之後，我們應該好好反【省】並改進。' },
+                { id: 'q31', char: '相', zhuyin: 'ㄒㄧㄤ', sentence: '同學之間應該要互【相】幫助，團結合作。' },
+                { id: 'q32', char: '相', zhuyin: 'ㄒㄧㄤˋ', sentence: '我把全家去旅遊拍的【相】片整齊放進相簿裡。' },
+                { id: 'q33', char: '樂', zhuyin: 'ㄌㄜˋ', sentence: '能和好朋友一起分享零食，是一件很快【樂】的事。' },
+                { id: 'q34', char: '樂', zhuyin: 'ㄩㄝˋ', sentence: '姊姊每天放學回家都會練習彈鋼琴和聽音【樂】。' },
+                { id: 'q35', char: '覺', zhuyin: 'ㄐㄩㄝˊ', sentence: '今天吹起了涼風，我【覺】得秋天真的來了。' },
+                { id: 'q36', char: '覺', zhuyin: 'ㄐㄧㄠˋ', sentence: '晚上九點半就應該上床睡【覺】，隔天才有精神。' },
+                { id: 'q37', char: '好', zhuyin: 'ㄏㄠˇ', sentence: '今天的天氣真【好】，非常適合去郊外野餐。' },
+                { id: 'q38', char: '好', zhuyin: 'ㄏㄠˋ', sentence: '小華非常有【好】奇心，總是喜歡問為什麼。' },
+                { id: 'q39', char: '空', zhuyin: 'ㄎㄨㄥ', sentence: '蔚藍的天【空】中飄著幾朵像棉花糖的白雲。' },
+                { id: 'q40', char: '空', zhuyin: 'ㄎㄨㄥˋ', sentence: '這週日我剛好有【空】，可以陪你去逛書店。' },
+                { id: 'q41', char: '種', zhuyin: 'ㄓㄨㄥˇ', sentence: '這家麵包店賣了十幾【種】不同口味的麵包。' },
+                { id: 'q42', char: '種', zhuyin: 'ㄓㄨㄥˋ', sentence: '我們在學校的菜園裡【種】了許多小白菜。' },
+                { id: 'q43', char: '量', zhuyin: 'ㄌㄧㄤˊ', sentence: '健康檢查時，護士阿姨幫我【量】身高和體重。' },
+                { id: 'q44', char: '量', zhuyin: 'ㄌㄧㄤˋ', sentence: '這座水庫的蓄水【量】充足，今年不用擔心缺水。' },
+                { id: 'q45', char: '切', zhuyin: 'ㄑㄧㄝ', sentence: '壽星許完願望後，大家一起【切】生日蛋糕。' },
+                { id: 'q46', char: '切', zhuyin: 'ㄑㄧㄝˋ', sentence: '這兩位同學的感情非常密【切】，總是形影不離。' },
+                { id: 'q47', char: '當', zhuyin: 'ㄉㄤ', sentence: '我的夢想是長大後【當】一名優秀的消防員。' },
+                { id: 'q48', char: '當', zhuyin: 'ㄉㄤˋ', sentence: '這件事處理得很適【當】，大家都非常滿意。' },
+                { id: 'q49', char: '和', zhuyin: 'ㄏㄜˊ', sentence: '春天的微風吹在臉上，讓人感到非常溫【和】。' },
+                { id: 'q50', char: '和', zhuyin: 'ㄏㄨㄛˋ', sentence: '做麵包前，師傅先把麵粉和水均勻地【和】在一起。' },
+                { id: 'q51', char: '分', zhuyin: 'ㄈㄣ', sentence: '老師把這盒餅乾平均【分】給班上每一位同學。' },
+                { id: 'q52', char: '分', zhuyin: 'ㄈㄣˋ', sentence: '身為學生，認真讀書是我們應盡的本【分】。' },
+                { id: 'q53', char: '便', zhuyin: 'ㄅㄧㄢˋ', sentence: '家裡附近開了一家【便】利商店，買東西很輕鬆。' },
+                { id: 'q54', char: '便', zhuyin: 'ㄆㄧㄢˊ', sentence: '這家水果攤的西瓜又甜又【便】宜，很多人買。' },
+                { id: 'q55', char: '難', zhuyin: 'ㄋㄢˊ', sentence: '這道自然科學實驗雖然有點【難】，但非常有趣。' },
+                { id: 'q56', char: '難', zhuyin: 'ㄋㄢˋ', sentence: '遇到地震災【難】時，一定要保持冷靜保護頭部。' },
+                { id: 'q57', char: '假', zhuyin: 'ㄐㄧㄚˇ', sentence: '這個故事是虛構的，並不是真的，而是【假】的。' },
+                { id: 'q58', char: '假', zhuyin: 'ㄐㄧㄚˋ', sentence: '今年暑【假】，爸爸答應帶我們去花蓮看鯨魚。' },
+                { id: 'q59', char: '藏', zhuyin: 'ㄘㄤˊ', sentence: '玩躲貓貓的時候，弟弟躲【藏】在窗簾後面。' },
+                { id: 'q60', char: '藏', zhuyin: 'ㄗㄤˋ', sentence: '探險家在古老的地圖上發現了寶【藏】的位置。' },
+                { id: 'q61', char: '彈', zhuyin: 'ㄊㄢˊ', sentence: '妹妹每天晚上都會在客廳練習【彈】烏克麗麗。' },
+                { id: 'q62', char: '彈', zhuyin: 'ㄉㄢˋ', sentence: '博物館裡展示了古代戰爭留下來的砲【彈】。' },
+                { id: 'q63', char: '乾', zhuyin: 'ㄍㄢ', sentence: '太陽出來了，陽台上的衣服很快就曬【乾】了。' },
+                { id: 'q64', char: '乾', zhuyin: 'ㄑㄧㄢˊ', sentence: '魔術師揮了一下魔杖，表演了一招扭轉【乾】坤。' },
+                { id: 'q65', char: '朝', zhuyin: 'ㄓㄠ', sentence: '清晨的【朝】陽從山頭升起，大地充滿生機。' },
+                { id: 'q66', char: '朝', zhuyin: 'ㄔㄠˊ', sentence: '我們在歷史課堂上認識了唐【朝】的詩人李白。' },
+                { id: 'q67', char: '傳', zhuyin: 'ㄔㄨㄢˊ', sentence: '班長請大家把考卷一張一張往後【傳】遞。' },
+                { id: 'q68', char: '傳', zhuyin: 'ㄓㄨㄢˋ', sentence: '我最近在圖書館借了一本愛迪生的【傳】記。' },
+                { id: 'q69', char: '處', zhuyin: 'ㄔㄨˇ', sentence: '同學之間要和睦相【處】，不可以隨便吵架。' },
+                { id: 'q70', char: '處', zhuyin: 'ㄔㄨˋ', sentence: '假日的夜市裡到【處】都是人潮和香味。' },
+                { id: 'q71', char: '得', zhuyin: 'ㄉㄜˊ', sentence: '姊姊努力練習畫畫，終於獲【得】比賽第一名。' },
+                { id: 'q72', char: '得', zhuyin: 'ㄉㄟˇ', sentence: '快要遲到了，我【得】趕快加快腳步去學校。' },
+                { id: 'q73', char: '都', zhuyin: 'ㄉㄨ', sentence: '臺北是一座交通非常便利的現代化【都】市。' },
+                { id: 'q74', char: '都', zhuyin: 'ㄉㄡ', sentence: '今天全班同學【都】準時把聯絡簿交齊了。' },
+                { id: 'q75', char: '答', zhuyin: 'ㄉㄚˊ', sentence: '上課時小美舉手回【答】問題，聲音很宏亮。' },
+                { id: 'q76', char: '答', zhuyin: 'ㄉㄚ', sentence: '媽媽【答】應我考完試就帶我去吃霜淇淋。' },
+                { id: 'q77', char: '擔', zhuyin: 'ㄉㄢ', sentence: '這學期我被推選【擔】任班上的衛生股長。' },
+                { id: 'q78', char: '擔', zhuyin: 'ㄉㄢˋ', sentence: '農夫挑著沉重的【擔】子，一步一步走回村子。' },
+                { id: 'q79', char: '地', zhuyin: 'ㄉㄧˋ', sentence: '下雨過後，泥土【地】上冒出了許多小草芽。' },
+                { id: 'q80', char: '地', zhuyin: '˙ㄉㄜ', sentence: '小烏龜在草坪上慢慢【地】往前爬行。' },
+                { id: 'q81', char: '惡', zhuyin: 'ㄜˋ', sentence: '故事裡的騎士勇敢打敗了邪【惡】的大魔王。' },
+                { id: 'q82', char: '惡', zhuyin: 'ㄨˋ', sentence: '他非常厭【惡】亂丟垃圾的行為，總是主動撿起來。' },
+                { id: 'q83', char: '縫', zhuyin: 'ㄈㄥˊ', sentence: '奶奶戴上老花眼鏡，細心幫我【縫】補破掉的褲子。' },
+                { id: 'q84', char: '縫', zhuyin: 'ㄈㄥˋ', sentence: '小螞蟻排著隊，沿著牆壁的細【縫】搬運食物。' },
+                { id: 'q85', char: '佛', zhuyin: 'ㄈㄛˊ', sentence: '我們去彰化八卦山參觀了壯觀的大【佛】像。' },
+                { id: 'q86', char: '佛', zhuyin: 'ㄈㄨˊ', sentence: '山谷裡雲霧繚繞，彷【佛】來到童話仙境一般。' },
+                { id: 'q87', char: '供', zhuyin: 'ㄍㄨㄥ', sentence: '學校的營養午餐每天【供】應新鮮的蔬菜和水果。' },
+                { id: 'q88', char: '供', zhuyin: 'ㄍㄨㄥˋ', sentence: '過年拜拜時，桌上擺滿了豐盛的水果【供】品。' },
+                { id: 'q89', char: '冠', zhuyin: 'ㄍㄨㄢ', sentence: '舞臺劇裡的小公主頭上戴著閃亮的皇【冠】。' },
+                { id: 'q90', char: '冠', zhuyin: 'ㄍㄨㄢˋ', sentence: '我們班在大隊接力比賽中奪得了年級【冠】軍。' },
+                { id: 'q91', char: '喝', zhuyin: 'ㄏㄜ', sentence: '運動完流了好多汗，要記得多【喝】溫開水。' },
+                { id: 'q92', char: '喝', zhuyin: 'ㄏㄜˋ', sentence: '舞獅隊表演得十分精彩，全場觀眾拍手【喝】采。' },
+                { id: 'q93', char: '橫', zhuyin: 'ㄏㄥˊ', sentence: '請拿尺在紙上畫出一條筆直的【橫】線。' },
+                { id: 'q94', char: '橫', zhuyin: 'ㄏㄥˋ', sentence: '做人要講道理，千萬不可以蠻【橫】霸道。' },
+                { id: 'q95', char: '還', zhuyin: 'ㄏㄞˊ', sentence: '書包裡【還】有一本忘記拿出來寫的習作。' },
+                { id: 'q96', char: '還', zhuyin: 'ㄏㄨㄢˊ', sentence: '跟同學借的鉛筆用完後，要記得馬上歸【還】。' },
+                { id: 'q97', char: '會', zhuyin: 'ㄏㄨㄟˋ', sentence: '每週五的班【會】課，大家都會一起討論班級事務。' },
+                { id: 'q98', char: '會', zhuyin: 'ㄎㄨㄞˋ', sentence: '阿姨在公司裡擔任【會】計，每天要核對帳目。' },
+                { id: 'q99', char: '混', zhuyin: 'ㄏㄨㄣˋ', sentence: '把藍色和黃色顏料【混】合在一起，就會變成綠色。' },
+                { id: 'q100', char: '混', zhuyin: 'ㄏㄨㄣˊ', sentence: '大雨過後，原本清澈的溪水變得十分【混】濁。' },
+                { id: 'q101', char: '幾', zhuyin: 'ㄐㄧˇ', sentence: '請問這個盒子裡總共裝了【幾】顆彈珠？' },
+                { id: 'q102', char: '幾', zhuyin: 'ㄐㄧ', sentence: '這座高山太冷了，冬天山頂【幾】乎都會下雪。' },
+                { id: 'q103', char: '間', zhuyin: 'ㄐㄧㄢ', sentence: '睡覺前，我會先把自己的房【間】整理乾淨。' },
+                { id: 'q104', char: '間', zhuyin: 'ㄐㄧㄢˋ', sentence: '種樹的時候，每棵樹苗之間要保持適當【間】隔。' },
+                { id: 'q105', char: '將', zhuyin: 'ㄐㄧㄤ', sentence: '我【將】來長大後，希望能成為一位獸醫師。' },
+                { id: 'q106', char: '將', zhuyin: 'ㄐㄧㄤˋ', sentence: '古時候的【將】軍騎著駿馬，帶領士兵守衛國家。' },
+                { id: 'q107', char: '降', zhuyin: 'ㄐㄧㄤˋ', sentence: '飛機平穩地【降】落在桃園國際機場的跑道上。' },
+                { id: 'q108', char: '降', zhuyin: 'ㄒㄧㄤˊ', sentence: '敵軍看到大勢已去，最後決定舉白旗投【降】。' },
+                { id: 'q109', char: '結', zhuyin: 'ㄐㄧㄝˊ', sentence: '愉快的校外教學終於【結】束了，大家滿載而歸。' },
+                { id: 'q110', char: '結', zhuyin: 'ㄐㄧㄝ', sentence: '院子裡的橘子樹今年【結】了好多又大又甜的果子。' },
+                { id: 'q111', char: '禁', zhuyin: 'ㄐㄧㄣˋ', sentence: '圖書館裡面【禁】止大聲喧嘩和追逐奔跑。' },
+                { id: 'q112', char: '禁', zhuyin: 'ㄐㄧㄣ', sentence: '聽到這個好笑的笑話，大家都【禁】不住哈哈大笑。' },
+                { id: 'q113', char: '盡', zhuyin: 'ㄐㄧㄣˋ', sentence: '不論比賽輸贏，只要【盡】力而為就值得鼓勵。' },
+                { id: 'q114', char: '盡', zhuyin: 'ㄐㄧㄣˇ', sentence: '【盡】管外面下著大雨，爸爸依然準時來接我放學。' },
+                { id: 'q115', char: '角', zhuyin: 'ㄐㄧㄠˇ', sentence: '小貓喜歡蜷縮在沙發的【角】落裡曬太陽睡覺。' },
+                { id: 'q116', char: '角', zhuyin: 'ㄐㄩㄝˊ', sentence: '這次話劇表演中，我負責扮演聰明的狐狸【角】色。' },
+                { id: 'q117', char: '圈', zhuyin: 'ㄑㄩㄢ', sentence: '體育老師要我們先繞著操場跑兩【圈】暖身。' },
+                { id: 'q118', char: '圈', zhuyin: 'ㄐㄩㄢˋ', sentence: '傍晚時，牧羊人把山坡上的羊群趕回羊【圈】裡。' },
+                { id: 'q119', char: '卡', zhuyin: 'ㄎㄚˇ', sentence: '母親節前夕，我親手做了一張感謝【卡】送給媽媽。' },
+                { id: 'q120', char: '卡', zhuyin: 'ㄑㄧㄚˇ', sentence: '吃魚的時候要小心魚刺，千萬別【卡】在喉嚨裡。' },
+                { id: 'q121', char: '刻', zhuyin: 'ㄎㄜ', sentence: '木雕師傅正在木頭上仔細雕【刻】精美的花紋。' },
+                { id: 'q122', char: '刻', zhuyin: 'ㄎㄜˋ', sentence: '聽到上課鐘聲，操場上的同學立【刻】跑回教室。' },
+                { id: 'q123', char: '累', zhuyin: 'ㄌㄟˋ', sentence: '今天去爬山走了好遠的路，回家覺得有點疲【累】。' },
+                { id: 'q124', char: '累', zhuyin: 'ㄌㄟˇ', sentence: '每天多看課外書，可以慢慢【累】積豐富的語詞。' },
+                { id: 'q125', char: '露', zhuyin: 'ㄌㄨˋ', sentence: '早晨的草葉上掛著一顆顆晶瑩剔透的【露】珠。' },
+                { id: 'q126', char: '露', zhuyin: 'ㄌㄡˋ', sentence: '躲在樹後面的小狗不小心【露】出了搖晃的尾巴。' },
+                { id: 'q127', char: '落', zhuyin: 'ㄌㄨㄛˋ', sentence: '秋天到了，金黃色的楓葉紛紛從樹上飄【落】。' },
+                { id: 'q128', char: '落', zhuyin: 'ㄌㄠˋ', sentence: '昨晚睡姿不良，害我今天起床脖子【落】枕了好痛。' },
+                { id: 'q129', char: '沒', zhuyin: 'ㄇㄟˊ', sentence: '今天早上天空萬里無雲，一點也【沒】有下雨的跡象。' },
+                { id: 'q130', char: '沒', zhuyin: 'ㄇㄛˋ', sentence: '那艘古老的木船在暴風雨中不小心沉【沒】了。' },
+                { id: 'q131', char: '悶', zhuyin: 'ㄇㄣ', sentence: '教室裡沒有開窗戶，空氣感覺非常【悶】熱。' },
+                { id: 'q132', char: '悶', zhuyin: 'ㄇㄣˋ', sentence: '下雨天不能出去玩，弟弟一個人坐在窗邊覺得很煩【悶】。' },
+                { id: 'q133', char: '磨', zhuyin: 'ㄇㄛˊ', sentence: '只要有恆心，鐵杵也能【磨】成繡花針。' },
+                { id: 'q134', char: '磨', zhuyin: 'ㄇㄛˋ', sentence: '在客家文物館裡，我們看到古人用來磨豆漿的石【磨】。' },
+                { id: 'q135', char: '模', zhuyin: 'ㄇㄛˊ', sentence: '小鸚鵡非常聰明，能【模】仿人類說話的聲音。' },
+                { id: 'q136', char: '模', zhuyin: 'ㄇㄨˊ', sentence: '這隻小柴犬歪著頭的【模】樣，真是可愛極了。' },
+                { id: 'q137', char: '抹', zhuyin: 'ㄇㄛˇ', sentence: '我喜歡在烤好的吐司上面塗【抹】一層草莓果醬。' },
+                { id: 'q138', char: '抹', zhuyin: 'ㄇㄚ', sentence: '吃完午餐後，值日生拿著【抹】布把桌子擦乾淨。' },
+                { id: 'q139', char: '寧', zhuyin: 'ㄋㄧㄥˊ', sentence: '鄉下的夜晚十分安【寧】，只聽得到蟲鳴和蛙叫。' },
+                { id: 'q140', char: '寧', zhuyin: 'ㄋㄧㄥˋ', sentence: '我【寧】可早一點出門等公車，也不想上學遲到。' },
+                { id: 'q141', char: '奇', zhuyin: 'ㄑㄧˊ', sentence: '魔術師從空帽子裡變出一隻白兔，真是太神【奇】了。' },
+                { id: 'q142', char: '奇', zhuyin: 'ㄐㄧ', sentence: '老師教我們分辨數學裡的【奇】數和偶數。' },
+                { id: 'q143', char: '強', zhuyin: 'ㄑㄧㄤˊ', sentence: '天天做早操可以讓我們的身體變得更【強】壯。' },
+                { id: 'q144', char: '強', zhuyin: 'ㄑㄧㄤˇ', sentence: '生病了就好好在家休息，不要勉【強】去參加比賽。' },
+                { id: 'q145', char: '曲', zhuyin: 'ㄑㄩ', sentence: '這條通往山頂的步道非常彎【曲】，走路要小心。' },
+                { id: 'q146', char: '曲', zhuyin: 'ㄑㄩˇ', sentence: '音樂課時，老師教我們合唱一首動聽的歌【曲】。' },
+                { id: 'q147', char: '塞', zhuyin: 'ㄙㄞ', sentence: '上下班的尖峰時間，市區的大馬路常常會【塞】車。' },
+                { id: 'q148', char: '塞', zhuyin: 'ㄙㄞˋ', sentence: '古代詩人寫了許多描寫北方邊【塞】風光的詩句。' },
+                { id: 'q149', char: '撒', zhuyin: 'ㄙㄚ', sentence: '小狗每次看到主人回家，都會跑過去搖尾巴【撒】嬌。' },
+                { id: 'q150', char: '撒', zhuyin: 'ㄙㄚˇ', sentence: '春天時，農夫把稻穀的種子均勻地【撒】在田裡。' },
+                { id: 'q151', char: '掃', zhuyin: 'ㄙㄠˇ', sentence: '每天早自習前，全班都會一起把教室打【掃】乾淨。' },
+                { id: 'q152', char: '掃', zhuyin: 'ㄙㄠˋ', sentence: '請幫忙把角落裡的那支【掃】把和畚箕拿過來。' },
+                { id: 'q153', char: '扇', zhuyin: 'ㄕㄢˋ', sentence: '夏天天氣炎熱，阿公習慣拿著大蒲【扇】乘涼。' },
+                { id: 'q154', char: '扇', zhuyin: 'ㄕㄢ', sentence: '老鷹在空中用力【扇】動寬大的翅膀，飛得又高又遠。' },
+                { id: 'q155', char: '少', zhuyin: 'ㄕㄠˇ', sentence: '多帶環保袋出門，可以減【少】塑膠袋的使用量。' },
+                { id: 'q156', char: '少', zhuyin: 'ㄕㄠˋ', sentence: '這本故事書描寫了一位勇敢青【少】年的冒險旅程。' },
+                { id: 'q157', char: '參', zhuyin: 'ㄘㄢ', sentence: '下週三學校將舉辦運動會，我報名【參】加跳遠比賽。' },
+                { id: 'q158', char: '參', zhuyin: 'ㄕㄣ', sentence: '天冷的時候，奶奶燉了一鍋香噴噴的人【參】雞湯。' },
+                { id: 'q159', char: '什', zhuyin: 'ㄕㄜˊ', sentence: '請問你生日的時候最想要【什】麼樣的禮物呢？' },
+                { id: 'q160', char: '什', zhuyin: 'ㄕˊ', sentence: '這家麵店的【什】錦海鮮麵料多實在，非常好吃。' },
+                { id: 'q161', char: '似', zhuyin: 'ㄙˋ', sentence: '天空烏雲密布，【似】乎很快就要下起午後雷陣雨。' },
+                { id: 'q162', char: '似', zhuyin: 'ㄕˋ', sentence: '他跑步的速度快得像一陣風【似】的，一下子就不見了。' },
+                { id: 'q163', char: '宿', zhuyin: 'ㄙㄨˋ', sentence: '這趟露營活動，我們將在森林裡的小木屋住【宿】一晚。' },
+                { id: 'q164', char: '宿', zhuyin: 'ㄒㄧㄡˋ', sentence: '夜晚仰望無光害的星空，滿天星【宿】閃閃發亮。' },
+                { id: 'q165', char: '率', zhuyin: 'ㄕㄨㄞˋ', sentence: '隊長【率】領著校隊成員，精神抖擻地步入球場。' },
+                { id: 'q166', char: '率', zhuyin: 'ㄌㄩˋ', sentence: '寫功課時專心不滑手機，可以大大提高學習效【率】。' },
+                { id: 'q167', char: '說', zhuyin: 'ㄕㄨㄛ', sentence: '上臺【說】故事的時候，記得要面帶微笑看著大家。' },
+                { id: 'q168', char: '說', zhuyin: 'ㄕㄨㄟˋ', sentence: '戰國時代的蘇秦到各國遊【說】，成功聯合六國抗秦。' },
+                { id: 'q169', char: '挑', zhuyin: 'ㄊㄧㄠ', sentence: '媽媽在菜市場仔細【挑】選最新鮮的青菜和水果。' },
+                { id: 'q170', char: '挑', zhuyin: 'ㄊㄧㄠˇ', sentence: '這道益智拼圖雖然很難，但我決定勇敢接受【挑】戰。' },
+                { id: 'q171', char: '吐', zhuyin: 'ㄊㄨˇ', sentence: '游泳換氣時，要在水裡慢慢【吐】氣，抬頭再吸氣。' },
+                { id: 'q172', char: '吐', zhuyin: 'ㄊㄨˋ', sentence: '小華吃壞了肚子，昨晚在家裡又發燒又嘔【吐】。' },
+                { id: 'q173', char: '為', zhuyin: 'ㄨㄟˊ', sentence: '隨手關燈和做好資源回收，都是愛護地球的好行【為】。' },
+                { id: 'q174', char: '為', zhuyin: 'ㄨㄟˋ', sentence: '【為】了準備期中考，我這週每天晚上都認真複習。' },
+                { id: 'q175', char: '鮮', zhuyin: 'ㄒㄧㄢ', sentence: '剛從果園採摘下來的草莓，吃起來特別新【鮮】多汁。' },
+                { id: 'q176', char: '鮮', zhuyin: 'ㄒㄧㄢˇ', sentence: '這座深山裡的古老瀑布【鮮】少有人知道，風景很美。' },
+                { id: 'q177', char: '興', zhuyin: 'ㄒㄧㄥ', sentence: '一想到明天要去兒童新樂園，弟弟就【興】奮得睡不著。' },
+                { id: 'q178', char: '興', zhuyin: 'ㄒㄧㄥˋ', sentence: '聽到阿嬤要來家裡住幾天，全家人都非常高【興】。' },
+                { id: 'q179', char: '血', zhuyin: 'ㄒㄧㄝˇ', sentence: '他在操場跌倒擦傷了膝蓋，流了一點點【血】。' },
+                { id: 'q180', char: '血', zhuyin: 'ㄒㄩㄝˋ', sentence: '心臟就像幫浦一樣，負責把【血】液輸送到全身。' },
+                { id: 'q181', char: '咽', zhuyin: 'ㄧㄢ', sentence: '感冒時如果【咽】喉發炎疼痛，記得要趕快看醫生。' },
+                { id: 'q182', char: '咽', zhuyin: 'ㄧㄝˋ', sentence: '畢業典禮上，許多同學想起相處的時光都忍不住哽【咽】。' },
+                { id: 'q183', char: '應', zhuyin: 'ㄧㄥ', sentence: '過馬路【應】該先看紅綠燈，並確認左右來車。' },
+                { id: 'q184', char: '應', zhuyin: 'ㄧㄥˋ', sentence: '老師在點名的時候，大家都要大聲回【應】「有」。' },
+                { id: 'q185', char: '載', zhuyin: 'ㄗㄞˋ', sentence: '每天早上七點半，爸爸都會騎車【載】我到校門口。' },
+                { id: 'q186', char: '載', zhuyin: 'ㄗㄞˇ', sentence: '這本自然百科詳細記【載】了臺灣特有種鳥類的習性。' },
+                { id: 'q187', char: '炸', zhuyin: 'ㄓㄚˊ', sentence: '園遊會上，我們班賣的現【炸】薯條一下子就賣光了。' },
+                { id: 'q188', char: '炸', zhuyin: 'ㄓㄚˋ', sentence: '氣球吹得太飽了，突然碰的一聲爆【炸】開來。' },
+                { id: 'q189', char: '占', zhuyin: 'ㄓㄢ', sentence: '古時候的人遇到大事前，常常會用龜甲來【占】卜吉凶。' },
+                { id: 'q190', char: '占', zhuyin: 'ㄓㄢˋ', sentence: '我們搭捷運時不可以把書包放在空位上【占】位置。' },
+                { id: 'q191', char: '漲', zhuyin: 'ㄓㄤˇ', sentence: '傍晚海水開始【漲】潮，岸邊的礁石慢慢被淹沒了。' },
+                { id: 'q192', char: '漲', zhuyin: 'ㄓㄤˋ', sentence: '他因為不小心說錯話，整張臉瞬間【漲】紅了起來。' },
+                { id: 'q193', char: '著', zhuyin: 'ㄓㄠˊ', sentence: '找不到心愛的橡皮擦，妹妹【著】急得快哭出來了。' },
+                { id: 'q194', char: '著', zhuyin: 'ㄓㄨˋ', sentence: '阿里山的日出和雲海是臺灣非常【著】名的觀光景點。' },
+                { id: 'q195', char: '正', zhuyin: 'ㄓㄥˋ', sentence: '寫字時要保持【正】確的握筆姿勢，字體才會漂亮。' },
+                { id: 'q196', char: '正', zhuyin: 'ㄓㄥ', sentence: '農曆【正】月十五日元宵節，大家會一起提燈籠賞花燈。' },
+                { id: 'q197', char: '中', zhuyin: 'ㄓㄨㄥ', sentence: '老師把這次表現最棒的作品貼在布告欄正【中】間。' },
+                { id: 'q198', char: '中', zhuyin: 'ㄓㄨㄥˋ', sentence: '爸爸對統一發票時，開心地發現自己【中】了兩百元。' },
+                { id: 'q199', char: '漂', zhuyin: 'ㄆㄧㄠ', sentence: '秋天的池塘水面上，靜靜地【漂】浮著幾片落葉。' },
+                { id: 'q200', char: '漂', zhuyin: 'ㄆㄧㄠˋ', sentence: '妹妹穿上新買的洋裝去參加音樂會，看起來好【漂】亮。' },
+                { id: 'q201', char: '稱', zhuyin: 'ㄔㄥ', sentence: '這幅水彩畫色彩繽紛，得到美術老師的大力【稱】讚。' },
+                { id: 'q202', char: '稱', zhuyin: 'ㄔㄣˋ', sentence: '這件淺藍色的外套和白色褲子搭起來非常相【稱】。' },
+                { id: 'q203', char: '薄', zhuyin: 'ㄅㄠˊ', sentence: '早晚溫差變大了，出門記得多帶一件【薄】外套。' },
+                { id: 'q204', char: '薄', zhuyin: 'ㄅㄛˊ', sentence: '寒流來襲時穿得太單【薄】，很容易著涼感冒。' },
+                // 同音多句擴充題組（為核心常用多音字的每個讀音增加第 2 組不同情境造句）
+                { id: 'q205', char: '盛', zhuyin: 'ㄔㄥˊ', sentence: '天氣很冷，阿嬤替我【盛】了一碗熱呼呼的排骨湯。' },
+                { id: 'q206', char: '盛', zhuyin: 'ㄕㄥˋ', sentence: '校慶園遊會的場面十分【盛】大，操場上擠滿了人潮。' },
+                { id: 'q207', char: '背', zhuyin: 'ㄅㄟ', sentence: '爬山時，哥哥幫忙【背】著裝滿水壺和點心的背包。' },
+                { id: 'q208', char: '背', zhuyin: 'ㄅㄟˋ', sentence: '今天國語課要抽考【背】誦古詩，我已經練得很熟了。' },
+                { id: 'q209', char: '匙', zhuyin: 'ㄔˊ', sentence: '做蛋糕時，媽媽用量【匙】仔細舀出兩小匙白糖。' },
+                { id: 'q210', char: '匙', zhuyin: '˙ㄕ', sentence: '我把教室置物櫃的鑰【匙】掛在書包拉鍊上以免弄丟。' },
+                { id: 'q211', char: '行', zhuyin: 'ㄒㄧㄥˊ', sentence: '這趟花東火車旅【行】讓我們看到了蔚藍的太平洋。' },
+                { id: 'q212', char: '行', zhuyin: 'ㄏㄤˊ', sentence: '升旗典禮時，大家依照身高整齊排成一【行】一列。' },
+                { id: 'q213', char: '長', zhuyin: 'ㄔㄤˊ', sentence: '動物園裡的【長】頸鹿伸長脖子，優雅地吃著樹葉。' },
+                { id: 'q214', char: '長', zhuyin: 'ㄓㄤˇ', sentence: '班【長】在老師還沒進教室前，主動帶領大家安靜自習。' },
+                { id: 'q215', char: '重', zhuyin: 'ㄓㄨㄥˋ', sentence: '這份資料非常【重】要，請大家務必收進資料夾帶回家。' },
+                { id: 'q216', char: '重', zhuyin: 'ㄔㄨㄥˊ', sentence: '這首兒歌的副歌會【重】複唱兩次，旋律很好記。' },
+                { id: 'q217', char: '數', zhuyin: 'ㄕㄨˋ', sentence: '班上大多【數】同學都投票贊成園遊會賣古早味紅茶。' },
+                { id: 'q218', char: '數', zhuyin: 'ㄕㄨˇ', sentence: '小美倒【數】三、二、一後，大家一起吹熄生日蠟燭。' },
+                { id: 'q219', char: '調', zhuyin: 'ㄊㄧㄠˊ', sentence: '美術課時，我把紅色和白色水彩【調】成溫柔的粉紅色。' },
+                { id: 'q220', char: '調', zhuyin: 'ㄉㄧㄠˋ', sentence: '爸爸因為工作表現優秀，下個月將【調】任到台中分公司。' },
+                { id: 'q221', char: '看', zhuyin: 'ㄎㄢˋ', sentence: '每天晚上睡前，我都喜歡【看】二十分鐘的課外故事書。' },
+                { id: 'q222', char: '看', zhuyin: 'ㄎㄢ', sentence: '這隻聰明的牧羊犬負責【看】管農場裡的一大群綿羊。' },
+                { id: 'q223', char: '教', zhuyin: 'ㄐㄧㄠ', sentence: '哥哥非常有耐心地【教】我怎麼騎兩輪腳踏車。' },
+                { id: 'q224', char: '教', zhuyin: 'ㄐㄧㄠˋ', sentence: '校外教學參觀時，導覽員為大家介紹了有趣的自然【教】材。' },
+                { id: 'q225', char: '倒', zhuyin: 'ㄉㄠˇ', sentence: '下雨天走廊濕滑，走路要小心才不會滑【倒】受傷。' },
+                { id: 'q226', char: '倒', zhuyin: 'ㄉㄠˋ', sentence: '垃圾車的音樂響起來了，我趕緊提著廚餘去【倒】垃圾。' },
+                { id: 'q227', char: '轉', zhuyin: 'ㄓㄨㄢˇ', sentence: '這學期班上來了一位新【轉】學生，大家都很歡迎他。' },
+                { id: 'q228', char: '轉', zhuyin: 'ㄓㄨㄢˋ', sentence: '弟弟用力拉動繩子，讓木頭陀螺在地上快速【轉】動。' },
+                { id: 'q229', char: '差', zhuyin: 'ㄔㄚ', sentence: '我【差】一點就趕不上校車了，幸好司機叔叔等我一下。' },
+                { id: 'q230', char: '差', zhuyin: 'ㄔㄞ', sentence: '郵【差】伯伯每天風雨無阻地把信件送到每戶人家。' },
+                { id: 'q231', char: '散', zhuyin: 'ㄙㄢˋ', sentence: '放學鐘聲響起，同學們互道再見後就各自解【散】回家。' },
+                { id: 'q232', char: '散', zhuyin: 'ㄙㄢˇ', sentence: '這本詩集收錄了許多優美的【散】文，讀起來十分感人。' },
+                { id: 'q233', char: '省', zhuyin: 'ㄕㄥˇ', sentence: '搭高鐵比開車【省】了一半以上的時間，非常方便。' },
+                { id: 'q234', char: '省', zhuyin: 'ㄒㄧㄥˇ', sentence: '爺爺生病住院後，醫生說他昏迷不【省】人事，大家很擔心。' },
+                { id: 'q235', char: '相', zhuyin: 'ㄒㄧㄤ', sentence: '我完全【相】信好朋友說的話，他從來不會騙我。' },
+                { id: 'q236', char: '相', zhuyin: 'ㄒㄧㄤˋ', sentence: '爸爸拿出數位【相】機，幫我們在風景區前拍大合照。' },
+                { id: 'q237', char: '樂', zhuyin: 'ㄌㄜˋ', sentence: '假日全家一起去兒童新【樂】園玩雲霄飛車，好刺激。' },
+                { id: 'q238', char: '樂', zhuyin: 'ㄩㄝˋ', sentence: '我們班的直笛隊參加全國比賽，吹奏出美妙的【樂】章。' },
+                { id: 'q239', char: '覺', zhuyin: 'ㄐㄩㄝˊ', sentence: '爬完山喝一口冰涼的開水，那種感【覺】真是暢快無比。' },
+                { id: 'q240', char: '覺', zhuyin: 'ㄐㄧㄠˋ', sentence: '星期天早上我睡了一個大懶【覺】，直到九點才起床。' },
+                { id: 'q241', char: '好', zhuyin: 'ㄏㄠˇ', sentence: '小美總是熱心幫助同學，是班上人緣最【好】的小朋友。' },
+                { id: 'q242', char: '好', zhuyin: 'ㄏㄠˋ', sentence: '哥哥從小就非常【好】學，書桌旁總是堆滿了百科全書。' },
+                { id: 'q243', char: '空', zhuyin: 'ㄎㄨㄥ', sentence: '清新的【空】氣伴隨著花香，讓人一大早就神清氣爽。' },
+                { id: 'q244', char: '空', zhuyin: 'ㄎㄨㄥˋ', sentence: '這張考卷還有兩題【空】白沒寫，記得檢查後再補上。' },
+                { id: 'q245', char: '種', zhuyin: 'ㄓㄨㄥˇ', sentence: '春天把向日葵的【種】子埋進土裡，每天都要記得澆水。' },
+                { id: 'q246', char: '種', zhuyin: 'ㄓㄨㄥˋ', sentence: '阿公在鄉下的果園裡【種】植了許多甜美的蓮霧樹。' },
+                { id: 'q247', char: '量', zhuyin: 'ㄌㄧㄤˊ', sentence: '進教室前，老師請值日生幫大家【量】測額頭的體溫。' },
+                { id: 'q248', char: '量', zhuyin: 'ㄌㄧㄤˋ', sentence: '這隻大象的體重和食【量】都十分驚人，每天吃好多草。' },
+                { id: 'q249', char: '切', zhuyin: 'ㄑㄧㄝ', sentence: '媽媽在廚房裡熟練地把紅蘿蔔【切】成一塊一塊的小丁。' },
+                { id: 'q250', char: '切', zhuyin: 'ㄑㄧㄝˋ', sentence: '導師在聯絡簿上寫下親【切】的叮嚀，提醒我們多穿衣服。' },
+                { id: 'q251', char: '當', zhuyin: 'ㄉㄤ', sentence: '每【當】聽到這首畢業歌，我就會想起以前同班的好朋友。' },
+                { id: 'q252', char: '當', zhuyin: 'ㄉㄤˋ', sentence: '這部魔術表演太逼真了，讓現場許多觀眾都上了【當】。' },
+                { id: 'q253', char: '和', zhuyin: 'ㄏㄜˊ', sentence: '世界各國的人民都希望能夠【和】平相處，不要有戰爭。' },
+                { id: 'q254', char: '和', zhuyin: 'ㄏㄨㄛˋ', sentence: '工人先把水泥、沙子和水拌【和】均勻，再開始鋪地板。' },
+                { id: 'q255', char: '分', zhuyin: 'ㄈㄣ', sentence: '這次國語小考我拿到了滿【分】，回家要給爸爸簽名。' },
+                { id: 'q256', char: '分', zhuyin: 'ㄈㄣˋ', sentence: '這家飲料店堅持使用天然成【分】，不添加人工色素。' },
+                { id: 'q257', char: '便', zhuyin: 'ㄅㄧㄢˋ', sentence: '捷運通車以後，我們去市區逛博物館變得非常方【便】。' },
+                { id: 'q258', char: '便', zhuyin: 'ㄆㄧㄢˊ', sentence: '文具店正在舉辦開學特賣會，鉛筆和橡皮擦都很【便】宜。' },
+                { id: 'q259', char: '難', zhuyin: 'ㄋㄢˊ', sentence: '只要大家團結合作，再大的困【難】都能順利克服。' },
+                { id: 'q260', char: '難', zhuyin: 'ㄋㄢˋ', sentence: '我們要感謝救【難】隊員在颱風天冒著風雨保護民眾。' },
+                { id: 'q261', char: '假', zhuyin: 'ㄐㄧㄚˇ', sentence: '媽媽買了一盆幾可亂真的【假】花擺在客廳當裝飾。' },
+                { id: 'q262', char: '假', zhuyin: 'ㄐㄧㄚˋ', sentence: '小華今天發燒不舒服，媽媽幫他向學校請了一天病【假】。' },
+                { id: 'q263', char: '藏', zhuyin: 'ㄘㄤˊ', sentence: '小松鼠會在秋天收【藏】許多堅果，準備用來過冬。' },
+                { id: 'q264', char: '藏', zhuyin: 'ㄗㄤˋ', sentence: '這座國家圖書館的館【藏】非常豐富，有上百萬本書。' },
+                { id: 'q265', char: '彈', zhuyin: 'ㄊㄢˊ', sentence: '這張床墊的【彈】性很好，躺起來既柔軟又舒服。' },
+                { id: 'q266', char: '彈', zhuyin: 'ㄉㄢˋ', sentence: '童年時，阿公最喜歡和鄰居小孩一起在巷口打【彈】珠。' },
+                { id: 'q267', char: '乾', zhuyin: 'ㄍㄢ', sentence: '請把餐桌擦【乾】淨，再把課本和習作拿出來寫。' },
+                { id: 'q268', char: '乾', zhuyin: 'ㄑㄧㄢˊ', sentence: '這本武俠小說描寫了江湖豪傑在【乾】坤之間行俠仗義的故事。' }
+            ];
+
+            const STORAGE_KEY = 'polyphonic_quiz_bank_v1';
+            const USED_STORAGE_KEY = 'polyphonic_quiz_used_v1';
+
+            /* ---------------------------------------------------------
+               2. 應用程式狀態
+               --------------------------------------------------------- */
+            let questionBank = [];
+            let selectedIds = []; // 目前考卷的 10 題 ID
+            let usedQuestionIds = new Set(); // 本輪已出過的題目 ID（防重複輪替）
+            let showAnswers = false;
+            let useAiMode = false; // false = 使用現成題庫, true = 使用 Gemini API 即時出題
+            let isGeneratingAi = false;
+            let toastTimer = null;
+
+            /* ---------------------------------------------------------
+               3. DOM 元素快取
+               --------------------------------------------------------- */
+            const els = {
+                a4Sheet: document.getElementById('a4Sheet'),
+                leftHalf: document.getElementById('leftHalf'),
+                rightHalf: document.getElementById('rightHalf'),
+                a4AnswerSheet: document.getElementById('a4AnswerSheet'),
+                ansLeftHalf: document.getElementById('ansLeftHalf'),
+                ansRightHalf: document.getElementById('ansRightHalf'),
+                inputTitle: document.getElementById('inputTitle'),
+                rangeFontSize: document.getElementById('rangeFontSize'),
+                valFontSize: document.getElementById('valFontSize'),
+                rangeTargetSize: document.getElementById('rangeTargetSize'),
+                valTargetSize: document.getElementById('valTargetSize'),
+                rangeLineHeight: document.getElementById('rangeLineHeight'),
+                valLineHeight: document.getElementById('valLineHeight'),
+                rangeMargin: document.getElementById('rangeMargin'),
+                valMargin: document.getElementById('valMargin'),
+                selectFont: document.getElementById('selectFont'),
+                chkCutLine: document.getElementById('chkCutLine'),
+                chkPrintWithAnswer: document.getElementById('chkPrintWithAnswer'),
+                rangeBoxScale: document.getElementById('rangeBoxScale'),
+                valBoxScale: document.getElementById('valBoxScale'),
+                rangeScale: document.getElementById('rangeScale'),
+                valScale: document.getElementById('valScale'),
+                rotationProgress: document.getElementById('rotationProgress'),
+                btnResetRotation: document.getElementById('btnResetRotation'),
+                overflowStatus: document.getElementById('overflowStatus'),
+                bankCountBadge: document.getElementById('bankCountBadge'),
+                btnModeBank: document.getElementById('btnModeBank'),
+                btnModeAi: document.getElementById('btnModeAi'),
+                aiModeBadge: document.getElementById('aiModeBadge'),
+                chkSaveAiToBank: document.getElementById('chkSaveAiToBank'),
+                aiLoadingBanner: document.getElementById('aiLoadingBanner'),
+                aiLoadingText: document.getElementById('aiLoadingText'),
+                btnFocusCustom: document.getElementById('btnFocusCustom'),
+                inputCustomChars: document.getElementById('inputCustomChars'),
+                chkCustomPaired: document.getElementById('chkCustomPaired'),
+                btnGenerateCustom: document.getElementById('btnGenerateCustom'),
+                btnClearCustom: document.getElementById('btnClearCustom'),
+                customCharCount: document.getElementById('customCharCount'),
+                customQuizHint: document.getElementById('customQuizHint'),
+                btnToggleAvailableChars: document.getElementById('btnToggleAvailableChars'),
+                availableCharsBox: document.getElementById('availableCharsBox'),
+                availableCharsList: document.getElementById('availableCharsList'),
+                btnRandomPaired: document.getElementById('btnRandomPaired'),
+                btnRandomAny: document.getElementById('btnRandomAny'),
+                btnOpenBank: document.getElementById('btnOpenBank'),
+                btnToggleAnswer: document.getElementById('btnToggleAnswer'),
+                answerBtnLabel: document.getElementById('answerBtnLabel'),
+                btnPrint: document.getElementById('btnPrint'),
+                printBtnLabel: document.getElementById('printBtnLabel'),
+                bankModal: document.getElementById('bankModal'),
+                btnCloseBank: document.getElementById('btnCloseBank'),
+                bankSearch: document.getElementById('bankSearch'),
+                bankListContainer: document.getElementById('bankListContainer'),
+                selectedCountTab: document.getElementById('selectedCountTab'),
+                selectedCountFooter: document.getElementById('selectedCountFooter'),
+                btnClearSelection: document.getElementById('btnClearSelection'),
+                btnAutoFill10: document.getElementById('btnAutoFill10'),
+                btnApplySelection: document.getElementById('btnApplySelection'),
+                newChar: document.getElementById('newChar'),
+                newZhuyin: document.getElementById('newZhuyin'),
+                newSentence: document.getElementById('newSentence'),
+                btnAddSingle: document.getElementById('btnAddSingle'),
+                bulkImportText: document.getElementById('bulkImportText'),
+                chkUseImportedNow: document.getElementById('chkUseImportedNow'),
+                btnBulkImport: document.getElementById('btnBulkImport'),
+                btnExportJson: document.getElementById('btnExportJson'),
+                inputImportJson: document.getElementById('inputImportJson'),
+                btnResetDefault: document.getElementById('btnResetDefault'),
+                toast: document.getElementById('toast')
+            };
+
+            /* ---------------------------------------------------------
+               4. 工具函式：Toast 通知、HTML 跳脫、洗牌、LocalStorage 存取
+               --------------------------------------------------------- */
+            function showToast(message, type = 'info') {
+                els.toast.textContent = message;
+                els.toast.classList.remove('hidden', 'bg-slate-800', 'bg-emerald-700', 'bg-rose-700');
+                if (type === 'success') els.toast.classList.add('bg-emerald-700');
+                else if (type === 'error') els.toast.classList.add('bg-rose-700');
+                else els.toast.classList.add('bg-slate-800');
+
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => {
+                    els.toast.classList.add('hidden');
+                }, 2800);
+            }
+
+            function escapeHtml(str) {
+                return String(str)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;');
+            }
+
+            function shuffleArray(arr) {
+                const copy = arr.slice();
+                for (let i = copy.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [copy[i], copy[j]] = [copy[j], copy[i]];
+                }
+                return copy;
+            }
+
+            function loadBank() {
+                try {
+                    const saved = localStorage.getItem(STORAGE_KEY);
+                    if (saved) {
+                        const parsed = JSON.parse(saved);
+                        if (Array.isArray(parsed) && parsed.length > 0) {
+                            // 自動合併新版擴充的內建題庫，同時保留老師原本自訂的題目
+                            const existingIds = new Set(parsed.map(q => q.id));
+                            const newDefaults = DEFAULT_BANK.filter(q => !existingIds.has(q.id));
+                            questionBank = newDefaults.length > 0 ? [...parsed, ...newDefaults] : parsed;
+                            if (newDefaults.length > 0) saveBank();
+                            return;
+                        }
+                    }
+                } catch (err) {
+                    console.warn('讀取本地題庫失敗，改用預設題庫：', err);
+                }
+                questionBank = JSON.parse(JSON.stringify(DEFAULT_BANK));
+            }
+
+            function saveBank() {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(questionBank));
+                } catch (err) {
+                    console.warn('儲存題庫失敗：', err);
+                }
+                els.bankCountBadge.textContent = questionBank.length;
+                renderAvailableChars();
+                updateRotationUI();
+            }
+
+            /* ---------------------------------------------------------
+               5. 防重複出題輪替機制（LocalStorage 持久化）
+               --------------------------------------------------------- */
+            function loadUsedIds() {
+                try {
+                    const saved = localStorage.getItem(USED_STORAGE_KEY);
+                    if (saved) {
+                        const parsed = JSON.parse(saved);
+                        if (Array.isArray(parsed)) {
+                            const validIds = new Set(questionBank.map(q => q.id));
+                            usedQuestionIds = new Set(parsed.filter(id => validIds.has(id)));
+                            updateRotationUI();
+                            return;
+                        }
+                    }
+                } catch (err) {
+                    console.warn('讀取已出題紀錄失敗：', err);
+                }
+                usedQuestionIds = new Set();
+                updateRotationUI();
+            }
+
+            function saveUsedIds() {
+                try {
+                    localStorage.setItem(USED_STORAGE_KEY, JSON.stringify([...usedQuestionIds]));
+                } catch (err) {
+                    console.warn('儲存已出題紀錄失敗：', err);
+                }
+                updateRotationUI();
+            }
+
+            function updateRotationUI() {
+                if (!els.rotationProgress) return;
+                const validIds = new Set(questionBank.map(q => q.id));
+                let validUsedCount = 0;
+                usedQuestionIds.forEach(id => {
+                    if (validIds.has(id)) validUsedCount++;
+                });
+                els.rotationProgress.textContent = `${validUsedCount} / ${questionBank.length}`;
+            }
+
+            function markAsUsed(ids) {
+                ids.forEach(id => {
+                    if (id) usedQuestionIds.add(id);
+                });
+                saveUsedIds();
+            }
+
+            // 優先從本輪未出過的題目中隨機抽取 count 題；若剩餘不足則自動從頭展開新一輪
+            function pickUnseenRandom(count, excludeIds = []) {
+                const excludeSet = new Set(excludeIds);
+                const unseen = shuffleArray(
+                    questionBank.filter(q => !excludeSet.has(q.id) && !usedQuestionIds.has(q.id))
+                );
+
+                const result = [];
+                let startedNewRound = false;
+
+                for (const q of unseen) {
+                    if (result.length >= count) break;
+                    result.push(q.id);
+                    excludeSet.add(q.id);
+                }
+
+                // 若本輪剩餘未出題目不足，清空舊紀錄展開新一輪（仍避開本張考卷已選題目）
+                if (result.length < count) {
+                    usedQuestionIds.clear();
+                    startedNewRound = true;
+                    const refreshed = shuffleArray(
+                        questionBank.filter(q => !excludeSet.has(q.id))
+                    );
+                    for (const q of refreshed) {
+                        if (result.length >= count) break;
+                        result.push(q.id);
+                        excludeSet.add(q.id);
+                    }
+                }
+
+                return { ids: result, startedNewRound };
+            }
+
+            /* ---------------------------------------------------------
+               6. 自行出題：連續輸入國字、可用字快選與自動補題
+               --------------------------------------------------------- */
+            function renderAvailableChars() {
+                if (!els.availableCharsList) return;
+                const uniqueChars = [...new Set(questionBank.map(q => q.char).filter(Boolean))];
+                els.availableCharsList.innerHTML = uniqueChars.map(ch => `
+                    <button type="button" class="quick-char-btn px-2 py-0.5 rounded-md bg-white hover:bg-violet-600 hover:text-white text-violet-900 border border-violet-200 text-xs font-bold transition shadow-xs" data-char="${escapeHtml(ch)}">${escapeHtml(ch)}</button>
+                `).join('');
+            }
+
+            function extractChineseChars(str) {
+                // 只擷取國字（自動忽略逗號、頓號、空白、換行與標點符號）
+                return (str.match(/[\u4e00-\u9fff]/g) || []);
+            }
+
+            function updateCustomCharCount() {
+                const chars = extractChineseChars(els.inputCustomChars.value);
+                els.customCharCount.textContent = `${chars.length} 字`;
+            }
+
+            /* ---------------------------------------------------------
+               6-1. Gemini API 即時出題引擎（含指數退避重試與結構化 JSON 輸出）
+               --------------------------------------------------------- */
+            function setAiLoading(loading, message = 'AI 正在現場編寫全新一字多音句子，請稍候...') {
+                isGeneratingAi = loading;
+                els.aiLoadingText.textContent = message;
+                els.aiLoadingBanner.classList.toggle('hidden', !loading);
+                [els.btnGenerateCustom, els.btnRandomPaired, els.btnRandomAny].forEach(btn => {
+                    if (!btn) return;
+                    btn.disabled = loading;
+                    btn.classList.toggle('opacity-60', loading);
+                    btn.classList.toggle('cursor-not-allowed', loading);
+                });
+            }
+
+            function setQuizMode(aiEnabled) {
+                useAiMode = aiEnabled;
+                if (useAiMode) {
+                    els.btnModeAi.className = 'px-3 py-1 rounded-md text-xs font-bold bg-fuchsia-600 text-white shadow-xs transition';
+                    els.btnModeBank.className = 'px-3 py-1 rounded-md text-xs font-bold text-slate-600 hover:text-slate-900 transition';
+                    els.aiModeBadge.classList.remove('hidden');
+                    showToast('已切換為「✨ AI 即時出題模式」：將由 API 現場編寫全新句子！', 'success');
+                } else {
+                    els.btnModeBank.className = 'px-3 py-1 rounded-md text-xs font-bold bg-indigo-600 text-white shadow-xs transition';
+                    els.btnModeAi.className = 'px-3 py-1 rounded-md text-xs font-bold text-slate-600 hover:text-slate-900 transition';
+                    els.aiModeBadge.classList.add('hidden');
+                    showToast('已切換為「📚 現成題庫模式」：從內建與自訂題庫不重複輪替出題。');
+                }
+            }
+
+            async function fetchGeminiWithBackoff(payload) {
+                const apiKey = "";
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+                const delays = [1000, 2000, 4000, 8000];
+
+                for (let attempt = 0; attempt <= delays.length; attempt++) {
+                    try {
+                        const response = await fetch(apiUrl, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload)
+                        });
+                        if (response.ok) {
+                            return await response.json();
+                        }
+                        if (attempt < delays.length && (response.status === 429 || response.status >= 500)) {
+                            await new Promise(res => setTimeout(res, delays[attempt]));
+                            continue;
+                        }
+                        throw new Error(`API 回應錯誤 (${response.status})`);
+                    } catch (err) {
+                        if (attempt < delays.length) {
+                            await new Promise(res => setTimeout(res, delays[attempt]));
+                            continue;
+                        }
+                        throw err;
+                    }
+                }
+            }
+
+            async function generateQuestionsViaAI(mode, options = {}) {
+                if (isGeneratingAi) return;
+
+                const recentSentences = selectedIds
+                    .map(id => questionBank.find(q => q.id === id)?.sentence)
+                    .filter(Boolean)
+                    .slice(0, 10);
+
+                const systemPrompt = [
+                    '你是台灣國小資深國語教師，專精中華民國教育部《國語一字多音審訂表》。',
+                    '請依照老師的要求，精準設計剛好 10 題國小「一字多音」注音填空造句測驗。',
+                    '嚴格規則：',
+                    '1. 一律使用繁體中文（台灣生活化用語），適合國小中年級至高年級學生閱讀。',
+                    '2. 每題句子長度控制在 14～22 個中文字左右（不可過長，以免超出 A5 考卷版面），語境必須能唯一確定該多音字的正確讀音。',
+                    '3. 句子中「必須」使用全形黑括號【】精準框住該題要考的那一個多音字（每題只框 1 個字，例如：媽媽在廚房【盛】飯。）。',
+                    '4. 注音必須完全符合台灣教育部標準：一聲不標調號；二聲ˊ、三聲ˇ、四聲ˋ放在注音最後；輕聲˙放在最前面（如：˙ㄕ、˙ㄉㄜ）。',
+                    '5. 每次出的句子請力求新穎、生活化，避免與先前重複。'
+                ].join('\n');
+
+                let userQuery = '';
+                let loadingMsg = 'AI 正在現場編寫 10 題全新一字多音句子，請稍候...';
+
+                if (mode === 'paired') {
+                    userQuery = `請隨機挑選 5 個台灣國小常考的一字多音國字，每個字各出 2 種不同讀音的全新例句，共 10 題（同一組字的兩題請排在一起）。請避開以下最近出過的句子：${recentSentences.join(' / ') || '無'}`;
+                    loadingMsg = 'AI 正在現場設計 5 組（共 10 題）成對多音字全新造句...';
+                } else if (mode === 'random') {
+                    userQuery = `請隨機挑選 10 個不同（或不同讀音）的台灣國小常考一字多音國字，各編寫 1 句全新生活化例句，共 10 題。請避開以下最近出過的句子：${recentSentences.join(' / ') || '無'}`;
+                    loadingMsg = 'AI 正在現場隨機編寫 10 題全新一字多音造句...';
+                } else if (mode === 'custom') {
+                    const chars = options.chars || [];
+                    const paired = !!options.paired;
+                    if (paired) {
+                        userQuery = `老師指定要考這些多音字：「${chars.join('、')}」。請優先為這些指定國字「每個字各出 2 種不同讀音」的全新句子；若總題數不足 10 題，請自動挑選其他台灣國小常見多音字（盡量成對）補足到剛好 10 題；若超過 10 題則取前 10 題。`;
+                    } else {
+                        userQuery = `老師指定要考這些多音字（依序）：「${chars.join('、')}」。請優先為這些指定國字各出 1 題全新句子（若同一個字重複出現多次，請出不同讀音）；若總題數不足 10 題，請自動挑選其他台灣國小常見多音字補足到剛好 10 題；若超過 10 題則取前 10 題。`;
+                    }
+                    loadingMsg = `AI 正在為指定字「${chars.slice(0, 10).join('')}」現場編寫全新造句...`;
+                }
+
+                const payload = {
+                    contents: [{ parts: [{ text: userQuery }] }],
+                    systemInstruction: { parts: [{ text: systemPrompt }] },
+                    generationConfig: {
+                        responseMimeType: 'application/json',
+                        responseSchema: {
+                            type: 'ARRAY',
+                            items: {
+                                type: 'OBJECT',
+                                properties: {
+                                    char: { type: 'STRING' },
+                                    zhuyin: { type: 'STRING' },
+                                    sentence: { type: 'STRING' }
+                                },
+                                required: ['char', 'zhuyin', 'sentence'],
+                                propertyOrdering: ['char', 'zhuyin', 'sentence']
+                            }
+                        }
+                    }
+                };
+
+                setAiLoading(true, loadingMsg);
+                try {
+                    const result = await fetchGeminiWithBackoff(payload);
+                    const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (!rawText) throw new Error('AI 未回傳有效內容');
+
+                    const parsed = JSON.parse(rawText);
+                    if (!Array.isArray(parsed) || parsed.length === 0) {
+                        throw new Error('AI 回傳題目格式異常');
+                    }
+
+                    const now = Date.now();
+                    const generatedItems = parsed.slice(0, 10).map((item, idx) => {
+                        let ch = String(item.char || '').trim().charAt(0);
+                        const zy = String(item.zhuyin || '').trim();
+                        let sent = String(item.sentence || '').trim();
+
+                        const match = sent.match(/【(.+?)】/);
+                        if (!ch && match) ch = match[1].charAt(0);
+                        if (ch && !sent.includes('【') && sent.includes(ch)) {
+                            sent = sent.replace(ch, `【${ch}】`);
+                        }
+
+                        return {
+                            id: `ai_${now}_${idx}`,
+                            char: ch || '字',
+                            zhuyin: zy,
+                            sentence: sent
+                        };
+                    }).filter(q => q.sentence);
+
+                    if (generatedItems.length === 0) {
+                        throw new Error('無法解析 AI 產生的句子');
+                    }
+
+                    // 決定是否存入本地題庫（自動去除完全相同的句子）
+                    const finalIds = [];
+                    let addedToBankCount = 0;
+
+                    if (els.chkSaveAiToBank.checked) {
+                        const existingSentences = new Set(questionBank.map(q => q.sentence));
+                        const toAdd = [];
+                        generatedItems.forEach(item => {
+                            if (existingSentences.has(item.sentence)) {
+                                const dup = questionBank.find(q => q.sentence === item.sentence);
+                                finalIds.push(dup ? dup.id : item.id);
+                            } else {
+                                toAdd.push(item);
+                                existingSentences.add(item.sentence);
+                                finalIds.push(item.id);
+                            }
+                        });
+                        if (toAdd.length > 0) {
+                            questionBank = [...toAdd, ...questionBank];
+                            addedToBankCount = toAdd.length;
+                            saveBank();
+                        }
+                    } else {
+                        // 不存入永久題庫，僅暫時渲染於考卷與解答卷上
+                        const tempQuestionHtml = buildHalfPageHtml(generatedItems, false);
+                        const tempAnswerHtml = buildHalfPageHtml(generatedItems, true);
+                        els.leftHalf.innerHTML = tempQuestionHtml;
+                        els.rightHalf.innerHTML = tempQuestionHtml;
+                        els.ansLeftHalf.innerHTML = tempAnswerHtml;
+                        els.ansRightHalf.innerHTML = tempAnswerHtml;
+                        els.a4Sheet.classList.toggle('screen-hidden', showAnswers);
+                        els.a4AnswerSheet.classList.toggle('screen-hidden', !showAnswers);
+                        requestAnimationFrame(checkOverflow);
+                        showToast(`✨ AI 已現場編寫 ${generatedItems.length} 題全新測驗卷！`, 'success');
+                        if (mode === 'custom') {
+                            els.customQuizHint.innerHTML = `✨ AI 已依您指定的國字現場編寫 <strong>${generatedItems.length}</strong> 題全新造句。`;
+                            els.customQuizHint.className = 'mt-2 text-xs font-medium text-fuchsia-700';
+                        }
+                        return;
+                    }
+
+                    selectedIds = finalIds.slice(0, 10);
+                    markAsUsed(selectedIds);
+                    renderWorksheet();
+
+                    if (mode === 'custom') {
+                        els.customQuizHint.innerHTML = `✨ AI 已依指定國字現場編寫 <strong>${selectedIds.length}</strong> 題全新造句${addedToBankCount > 0 ? `，並自動將 ${addedToBankCount} 句新例句存入題庫` : ''}。`;
+                        els.customQuizHint.className = 'mt-2 text-xs font-medium text-fuchsia-700';
+                    }
+                    showToast(`✨ AI 現場出題完成（${selectedIds.length} 題）${addedToBankCount > 0 ? `，已自動存入題庫！` : '！'}`, 'success');
+                } catch (err) {
+                    console.warn('AI 出題失敗：', err);
+                    showToast('AI 連線或出題失敗，請稍後再試，或切換回「📚 現成題庫」模式！', 'error');
+                } finally {
+                    setAiLoading(false);
+                }
+            }
+
+            function generateCustomQuiz() {
+                const chars = extractChineseChars(els.inputCustomChars.value);
+                if (chars.length === 0) {
+                    showToast('請先輸入至少 1 個國字（例如：盛背）！', 'error');
+                    els.inputCustomChars.focus();
+                    return;
+                }
+
+                // 若處於 AI 即時出題模式，直接由 Gemini API 現場造句
+                if (useAiMode) {
+                    generateQuestionsViaAI('custom', {
+                        chars,
+                        paired: els.chkCustomPaired.checked
+                    });
+                    return;
+                }
+
+                const pairedMode = els.chkCustomPaired.checked;
+                const picked = [];
+                const unmatched = [];
+                let startedNewRound = false;
+
+                // 優先挑選本輪尚未出過的題目，若該字都出過了再從全部符合題目中挑選
+                function getPrioritizedMatches(ch, currentPicked) {
+                    const allMatches = questionBank.filter(q => q.char === ch && !currentPicked.includes(q.id));
+                    const unusedMatches = shuffleArray(allMatches.filter(q => !usedQuestionIds.has(q.id)));
+                    const usedMatches = shuffleArray(allMatches.filter(q => usedQuestionIds.has(q.id)));
+                    return [...unusedMatches, ...usedMatches];
+                }
+
+                if (pairedMode) {
+                    // 成對模式：每個不重複的輸入字盡量挑 2 種不同讀音
+                    const uniqueInput = [...new Set(chars)];
+                    for (const ch of uniqueInput) {
+                        if (picked.length >= 10) break;
+                        const matches = getPrioritizedMatches(ch, picked);
+                        if (matches.length === 0) {
+                            unmatched.push(ch);
+                            continue;
+                        }
+                        const first = matches[0];
+                        picked.push(first.id);
+                        if (picked.length < 10 && matches.length >= 2) {
+                            const second = matches.find(m => m.zhuyin !== first.zhuyin) || matches[1];
+                            if (second) picked.push(second.id);
+                        }
+                    }
+                } else {
+                    // 預設模式：每個輸入的國字出 1 題（若連續輸入同字如「盛盛」，自動挑不同讀音）
+                    for (const ch of chars) {
+                        if (picked.length >= 10) break;
+                        const matches = getPrioritizedMatches(ch, picked);
+                        if (matches.length === 0) {
+                            unmatched.push(ch);
+                            continue;
+                        }
+                        const usedZhuyins = picked
+                            .map(id => questionBank.find(q => q.id === id))
+                            .filter(q => q && q.char === ch)
+                            .map(q => q.zhuyin);
+                        const diffTone = matches.find(m => !usedZhuyins.includes(m.zhuyin));
+                        picked.push((diffTone || matches[0]).id);
+                    }
+                }
+
+                const matchedCount = picked.length;
+                let filledCount = 0;
+
+                // 不足 10 題時，優先從本輪未出過的題庫中隨機補足
+                if (picked.length < 10) {
+                    const fillRes = pickUnseenRandom(10 - picked.length, picked);
+                    picked.push(...fillRes.ids);
+                    filledCount = fillRes.ids.length;
+                    startedNewRound = fillRes.startedNewRound;
+                }
+
+                selectedIds = picked;
+                markAsUsed(picked);
+                renderWorksheet();
+
+                const uniqueUnmatched = [...new Set(unmatched)];
+                const hintParts = [`已依指定國字排出 <strong>${matchedCount}</strong> 題`];
+                if (filledCount > 0) {
+                    hintParts.push(`從未出題庫隨機補足 <strong>${filledCount}</strong> 題`);
+                }
+                if (startedNewRound) {
+                    hintParts.push(`已跑完一輪並自動從頭輪替`);
+                }
+                if (uniqueUnmatched.length > 0) {
+                    hintParts.push(`<span class="text-amber-700">（題庫尚無或題數不足的字：${escapeHtml(uniqueUnmatched.join('、'))}，可至「題庫選題 / 匯入」新增）</span>`);
+                }
+
+                els.customQuizHint.innerHTML = `✅ ${hintParts.join('，')}。`;
+                els.customQuizHint.className = 'mt-2 text-xs font-medium text-emerald-700';
+                showToast(`自行出題完成：指定 ${matchedCount} 題${filledCount > 0 ? ` ＋ 隨機補足 ${filledCount} 題` : ''}！`, 'success');
+            }
+
+            /* ---------------------------------------------------------
+               7. 直式注音排版與考卷渲染
+               --------------------------------------------------------- */
+            function renderVerticalZhuyin(zhuyinStr) {
+                if (!zhuyinStr) return '';
+                const clean = zhuyinStr.trim();
+                const isLight = clean.startsWith('˙');
+                let tone = '';
+                let body = clean;
+
+                if (isLight) {
+                    body = clean.slice(1);
+                } else {
+                    const lastChar = clean.slice(-1);
+                    if (['ˊ', 'ˇ', 'ˋ'].includes(lastChar)) {
+                        tone = lastChar;
+                        body = clean.slice(0, -1);
+                    }
+                }
+
+                const symbolsHtml = body.split('').map(s => `<span>${escapeHtml(s)}</span>`).join('');
+                const lightHtml = isLight ? `<span class="zhuyin-light-tone">˙</span>` : '';
+                const toneHtml = tone ? `<span class="zhuyin-tone">${escapeHtml(tone)}</span>` : '';
+
+                return `
+                    <span class="zhuyin-ans">
+                        <span class="zhuyin-symbols">${lightHtml}${symbolsHtml}</span>
+                        ${toneHtml}
+                    </span>
+                `;
+            }
+
+            function formatSentenceHtml(item, withAnswer) {
+                const safeSentence = escapeHtml(item.sentence);
+                const answerHtml = withAnswer ? renderVerticalZhuyin(item.zhuyin) : '';
+                const boxHtml = `<span class="zhuyin-box">${answerHtml}</span>`;
+
+                const bracketRegex = /【(.+?)】/;
+                if (bracketRegex.test(safeSentence)) {
+                    return safeSentence.replace(bracketRegex, (match, target) => {
+                        return `<span class="poly-group"><span class="poly-char">${target}</span>${boxHtml}</span>`;
+                    });
+                }
+
+                if (item.char && safeSentence.includes(escapeHtml(item.char))) {
+                    const safeChar = escapeHtml(item.char);
+                    return safeSentence.replace(safeChar, `<span class="poly-group"><span class="poly-char">${safeChar}</span>${boxHtml}</span>`);
+                }
+
+                return safeSentence;
+            }
+
+            function buildHalfPageHtml(questions, withAnswer) {
+                const title = escapeHtml(els.inputTitle.value.trim() || '國語「一字多音」注音測驗');
+                const ansBadge = withAnswer ? '<span class="ans-badge">【解答卷】</span>' : '';
+
+                const questionsHtml = questions.map((q, idx) => `
+                    <div class="question-item">
+                        <span class="q-num">${idx + 1}.</span>
+                        <span class="q-text">${formatSentenceHtml(q, withAnswer)}</span>
+                    </div>
+                `).join('');
+
+                return `
+                    <div class="sheet-header">
+                        <div class="sheet-title-row">
+                            <div class="sheet-title">${title}${ansBadge}</div>
+                            <div class="sheet-subtitle">每題 10 分，共 100 分</div>
+                        </div>
+                        <div class="sheet-meta-row">
+                            <div>
+                                <span class="meta-blank meta-blank-sm"></span>年
+                                <span class="meta-blank meta-blank-sm"></span>班
+                                姓名：<span class="meta-blank meta-blank-md"></span>
+                            </div>
+                            <div>家長簽名：<span class="meta-blank meta-blank-md"></span></div>
+                            <div>得分：<span class="meta-blank meta-blank-score"></span></div>
+                        </div>
+                    </div>
+                    <div class="questions-container">
+                        ${questionsHtml}
+                    </div>
+                `;
+            }
+
+            function renderWorksheet() {
+                const currentQuestions = selectedIds
+                    .map(id => questionBank.find(q => q.id === id))
+                    .filter(Boolean)
+                    .slice(0, 10);
+
+                const questionHtml = buildHalfPageHtml(currentQuestions, false);
+                const answerHtml = buildHalfPageHtml(currentQuestions, true);
+
+                els.leftHalf.innerHTML = questionHtml;
+                els.rightHalf.innerHTML = questionHtml;
+                els.ansLeftHalf.innerHTML = answerHtml;
+                els.ansRightHalf.innerHTML = answerHtml;
+
+                // 螢幕預覽依 showAnswers 切換顯示題目卷或解答卷
+                els.a4Sheet.classList.toggle('screen-hidden', showAnswers);
+                els.a4AnswerSheet.classList.toggle('screen-hidden', !showAnswers);
+
+                requestAnimationFrame(checkOverflow);
+            }
+
+            function checkOverflow() {
+                const activeHalf = showAnswers ? els.ansLeftHalf : els.leftHalf;
+                const isOverflowing = activeHalf.scrollHeight > activeHalf.clientHeight + 2;
+                if (isOverflowing) {
+                    els.overflowStatus.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200 font-medium';
+                    els.overflowStatus.innerHTML = '<span>⚠️</span> 內容略微超出頁面高度！建議微調縮小字型、注音格或行距。';
+                } else {
+                    els.overflowStatus.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium';
+                    els.overflowStatus.innerHTML = '<span>✅</span> 版面檢查正常（不超出 A4 單頁範圍）';
+                }
+            }
+
+            /* ---------------------------------------------------------
+               8. 隨機抽題邏輯（結合防重複輪替機制）
+               --------------------------------------------------------- */
+            function pickRandomPaired10() {
+                if (useAiMode) {
+                    generateQuestionsViaAI('paired');
+                    return;
+                }
+
+                const groups = {};
+                questionBank.forEach(q => {
+                    const key = q.char || q.id;
+                    if (!groups[key]) groups[key] = [];
+                    groups[key].push(q);
+                });
+
+                const picked = [];
+                const pickedChars = new Set();
+                let startedNewRound = false;
+
+                function drawPairsFromGroups(onlyUnseen) {
+                    const keys = shuffleArray(Object.keys(groups).filter(k => !pickedChars.has(k)));
+                    for (const key of keys) {
+                        if (picked.length >= 10) break;
+                        const pool = onlyUnseen
+                            ? groups[key].filter(q => !usedQuestionIds.has(q.id) && !picked.includes(q.id))
+                            : groups[key].filter(q => !picked.includes(q.id));
+
+                        if (pool.length < 2) continue;
+
+                        const candidates = shuffleArray(pool);
+                        const first = candidates[0];
+                        const second = candidates.find(c => c.zhuyin !== first.zhuyin) || candidates[1];
+                        if (first && second) {
+                            picked.push(first.id);
+                            if (picked.length < 10) picked.push(second.id);
+                            pickedChars.add(key);
+                        }
+                    }
+                }
+
+                // 優先從本輪未出過的成對題目中抽取
+                drawPairsFromGroups(true);
+
+                // 若本輪剩餘成對題目不足 10 題，自動清空紀錄展開新一輪
+                if (picked.length < 10) {
+                    usedQuestionIds.clear();
+                    startedNewRound = true;
+                    drawPairsFromGroups(false);
+                }
+
+                // 若總題數仍不足 10 題，從剩餘題庫補足
+                if (picked.length < 10) {
+                    const fillRes = pickUnseenRandom(10 - picked.length, picked);
+                    picked.push(...fillRes.ids);
+                }
+
+                selectedIds = picked;
+                markAsUsed(picked);
+                renderWorksheet();
+
+                if (startedNewRound) {
+                    showToast('🎉 題庫已完整輪過一輪，自動從頭展開新一輪（成對 10 題）！', 'success');
+                } else {
+                    showToast('已避開先前題目，成對抽出 10 題（5 組多音字對照）！', 'success');
+                }
+            }
+
+            function pickRandomAny10() {
+                if (useAiMode) {
+                    generateQuestionsViaAI('random');
+                    return;
+                }
+
+                const { ids, startedNewRound } = pickUnseenRandom(10, []);
+                selectedIds = ids;
+                markAsUsed(ids);
+                renderWorksheet();
+
+                if (startedNewRound) {
+                    showToast('🎉 題庫已完整輪過一輪，自動從頭展開新一輪（隨機 10 題）！', 'success');
+                } else {
+                    showToast('已避開先前題目，完全隨機抽出 10 題！', 'success');
+                }
+            }
+
+            /* ---------------------------------------------------------
+               9. 樣式控制同步（字型、多音字大小、行距、邊界、注音格、縮放）
+               --------------------------------------------------------- */
+            function updateStyles() {
+                const fontSize = parseFloat(els.rangeFontSize.value);
+                const targetSize = parseFloat(els.rangeTargetSize.value);
+                const lineHeight = parseFloat(els.rangeLineHeight.value);
+                const margin = parseFloat(els.rangeMargin.value);
+                const boxScale = parseInt(els.rangeBoxScale.value, 10);
+                const scale = parseInt(els.rangeScale.value, 10);
+                const fontChoice = els.selectFont.value;
+
+                els.valFontSize.textContent = `${fontSize}pt`;
+                els.valTargetSize.textContent = `${targetSize}pt`;
+                els.valLineHeight.textContent = `${lineHeight}pt`;
+                els.valMargin.textContent = `${margin}mm`;
+                els.valBoxScale.textContent = `${boxScale}%`;
+                els.valScale.textContent = `${scale}%`;
+
+                const root = document.documentElement.style;
+                root.setProperty('--q-font-size', `${fontSize}pt`);
+                root.setProperty('--target-font-size', `${targetSize}pt`);
+                root.setProperty('--q-line-height', `${lineHeight}pt`);
+                root.setProperty('--paper-margin', `${margin}mm`);
+                root.setProperty('--box-scale', (boxScale / 100).toFixed(2));
+                if (fontChoice === 'kai') {
+                    root.setProperty('--worksheet-font', '"DFKai-SB", "BiauKai", "標楷體", "Noto Serif TC", serif');
+                } else if (fontChoice === 'sans') {
+                    root.setProperty('--worksheet-font', '"Noto Sans TC", "Microsoft JhengHei", sans-serif');
+                } else {
+                    root.setProperty('--worksheet-font', '"Noto Serif TC", "PMingLiU", serif');
+                }
+
+                // 裁切線開關（同時套用到第 1 頁題目卷與第 2 頁解答卷）
+                document.querySelectorAll('.cut-line').forEach(line => {
+                    line.style.display = els.chkCutLine.checked ? 'block' : 'none';
+                });
+
+                // 雙頁列印／匯出 PDF 開關（第 1 頁題目 + 第 2 頁解答）
+                const printBoth = els.chkPrintWithAnswer.checked;
+                document.body.classList.toggle('print-both-pages', printBoth);
+                if (els.printBtnLabel) {
+                    els.printBtnLabel.textContent = printBoth ? '列印 / 匯出 PDF（題目+解答）' : '列印 / 匯出 PDF（僅本頁）';
+                }
+
+                // 預覽區縮放（不影響列印）
+                const scaledHeightMm = 210 * (scale / 100);
+                [els.a4Sheet, els.a4AnswerSheet].forEach(sheet => {
+                    sheet.style.transform = `scale(${scale / 100})`;
+                    sheet.style.marginBottom = `calc(${scaledHeightMm}mm - 210mm)`;
+                });
+
+                requestAnimationFrame(checkOverflow);
+            }
+
+            /* ---------------------------------------------------------
+               10. 題庫 Modal 互動邏輯（搜尋、勾選、單題新增、批次匯入）
+               --------------------------------------------------------- */
+            function updateSelectedCounters() {
+                els.selectedCountTab.textContent = selectedIds.length;
+                els.selectedCountFooter.textContent = selectedIds.length;
+            }
+
+            function renderBankList() {
+                const keyword = els.bankSearch.value.trim();
+                const filtered = questionBank.filter(q => {
+                    if (!keyword) return true;
+                    return q.char.includes(keyword) || q.zhuyin.includes(keyword) || q.sentence.includes(keyword);
+                });
+
+                if (filtered.length === 0) {
+                    els.bankListContainer.innerHTML = `<div class="p-8 text-center text-sm text-slate-400">找不到符合「${escapeHtml(keyword)}」的題目</div>`;
+                    return;
+                }
+
+                els.bankListContainer.innerHTML = filtered.map(q => {
+                    const isChecked = selectedIds.includes(q.id);
+                    const isUsed = usedQuestionIds.has(q.id);
+                    return `
+                        <div class="px-3.5 py-2.5 flex items-center justify-between gap-3 hover:bg-slate-50 ${isChecked ? 'bg-indigo-50/50' : ''}">
+                            <label class="flex items-center gap-3 flex-1 cursor-pointer select-none">
+                                <input type="checkbox" class="bank-checkbox w-4 h-4 rounded accent-indigo-600" data-id="${q.id}" ${isChecked ? 'checked' : ''}>
+                                <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-indigo-100 text-indigo-800 font-bold text-base shrink-0">${escapeHtml(q.char)}</span>
+                                <span class="inline-block px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-semibold text-xs shrink-0 min-w-[54px] text-center">${escapeHtml(q.zhuyin)}</span>
+                                <span class="text-sm text-slate-700">${escapeHtml(q.sentence)}</span>
+                                ${isUsed ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[10px] shrink-0">本輪已出</span>' : ''}
+                            </label>
+                            <button class="btn-delete-q text-xs text-slate-400 hover:text-rose-600 px-2 py-1 rounded transition shrink-0" data-id="${q.id}" title="從題庫刪除此題">刪除</button>
+                        </div>
+                    `;
+                }).join('');
+
+                updateSelectedCounters();
+            }
+
+            els.bankListContainer.addEventListener('change', (e) => {
+                if (!e.target.classList.contains('bank-checkbox')) return;
+                const id = e.target.dataset.id;
+                if (e.target.checked) {
+                    if (selectedIds.length >= 10) {
+                        e.target.checked = false;
+                        showToast('一張考卷固定為 10 題（每題 10 分），請先取消其他題目！', 'error');
+                        return;
+                    }
+                    if (!selectedIds.includes(id)) selectedIds.push(id);
+                } else {
+                    selectedIds = selectedIds.filter(item => item !== id);
+                }
+                updateSelectedCounters();
+            });
+
+            els.bankListContainer.addEventListener('click', (e) => {
+                if (!e.target.classList.contains('btn-delete-q')) return;
+                const id = e.target.dataset.id;
+                questionBank = questionBank.filter(q => q.id !== id);
+                selectedIds = selectedIds.filter(item => item !== id);
+                usedQuestionIds.delete(id);
+                saveBank();
+                saveUsedIds();
+                renderBankList();
+                showToast('已從題庫移除該題。');
+            });
+
+            // 單題新增
+            els.btnAddSingle.addEventListener('click', () => {
+                let char = els.newChar.value.trim();
+                const zhuyin = els.newZhuyin.value.trim();
+                let sentence = els.newSentence.value.trim();
+
+                if (!sentence) {
+                    showToast('請輸入句子內容！', 'error');
+                    return;
+                }
+
+                const match = sentence.match(/【(.+?)】/);
+                if (!char && match) char = match[1].charAt(0);
+                if (!char) {
+                    showToast('請填寫多音字，或在句子中用【】框出多音字！', 'error');
+                    return;
+                }
+
+                if (!match && sentence.includes(char)) {
+                    sentence = sentence.replace(char, `【${char}】`);
+                }
+
+                const newItem = {
+                    id: 'custom_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+                    char,
+                    zhuyin: zhuyin || '　',
+                    sentence
+                };
+
+                questionBank.unshift(newItem);
+                saveBank();
+
+                els.newChar.value = '';
+                els.newZhuyin.value = '';
+                els.newSentence.value = '';
+                renderBankList();
+                showToast(`已新增「${char}（${zhuyin}）」至題庫！`, 'success');
+            });
+
+            // 批次匯入
+            els.btnBulkImport.addEventListener('click', () => {
+                const raw = els.bulkImportText.value.trim();
+                if (!raw) {
+                    showToast('請先貼上要匯入的題目文字！', 'error');
+                    return;
+                }
+
+                const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+                const imported = [];
+
+                lines.forEach((line, idx) => {
+                    const parts = line.split(/\s*[|｜\t]\s*/);
+                    let char = '';
+                    let zhuyin = '';
+                    let sentence = '';
+
+                    if (parts.length >= 3) {
+                        char = parts[0].trim().charAt(0);
+                        zhuyin = parts[1].trim();
+                        sentence = parts.slice(2).join(' ').trim();
+                    } else if (parts.length === 2) {
+                        zhuyin = parts[0].trim();
+                        sentence = parts[1].trim();
+                        const m = sentence.match(/【(.+?)】/);
+                        if (m) char = m[1].charAt(0);
+                    } else {
+                        sentence = parts[0].trim();
+                        const m = sentence.match(/【(.+?)】/);
+                        if (m) char = m[1].charAt(0);
+                    }
+
+                    if (!sentence) return;
+                    if (char && !sentence.includes('【') && sentence.includes(char)) {
+                        sentence = sentence.replace(char, `【${char}】`);
+                    }
+
+                    imported.push({
+                        id: 'imp_' + Date.now() + '_' + idx,
+                        char: char || '字',
+                        zhuyin: zhuyin || '',
+                        sentence
+                    });
+                });
+
+                if (imported.length === 0) {
+                    showToast('無法解析題目，請檢查格式是否正確。', 'error');
+                    return;
+                }
+
+                questionBank = [...imported, ...questionBank];
+                saveBank();
+
+                if (els.chkUseImportedNow.checked) {
+                    selectedIds = imported.slice(0, 10).map(q => q.id);
+                    if (selectedIds.length < 10) {
+                        const { ids } = pickUnseenRandom(10 - selectedIds.length, selectedIds);
+                        selectedIds.push(...ids);
+                    }
+                    markAsUsed(selectedIds);
+                    renderWorksheet();
+                }
+
+                els.bulkImportText.value = '';
+                renderBankList();
+                showToast(`成功匯入 ${imported.length} 題！`, 'success');
+            });
+
+            /* ---------------------------------------------------------
+               11. JSON 備份與還原
+               --------------------------------------------------------- */
+            els.btnExportJson.addEventListener('click', () => {
+                const blob = new Blob([JSON.stringify(questionBank, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `一字多音題庫_${new Date().toISOString().slice(0, 10)}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+                showToast('已下載題庫 JSON 備份檔！', 'success');
+            });
+
+            els.inputImportJson.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    try {
+                        const data = JSON.parse(ev.target.result);
+                        if (!Array.isArray(data) || data.length === 0) {
+                            throw new Error('格式錯誤');
+                        }
+                        questionBank = data;
+                        usedQuestionIds.clear();
+                        saveBank();
+                        saveUsedIds();
+                        pickRandomPaired10();
+                        renderBankList();
+                        showToast(`成功還原 ${data.length} 題題庫！`, 'success');
+                    } catch (err) {
+                        showToast('JSON 檔案格式不正確，無法匯入。', 'error');
+                    }
+                };
+                reader.readAsText(file);
+                e.target.value = '';
+            });
+
+            els.btnResetDefault.addEventListener('click', () => {
+                questionBank = JSON.parse(JSON.stringify(DEFAULT_BANK));
+                usedQuestionIds.clear();
+                saveBank();
+                saveUsedIds();
+                pickRandomPaired10();
+                renderBankList();
+                showToast(`已重設為內建 ${DEFAULT_BANK.length} 題預設題庫！`, 'success');
+            });
+
+            /* ---------------------------------------------------------
+               12. 事件綁定與初始化
+               --------------------------------------------------------- */
+            function openModal() {
+                renderBankList();
+                els.bankModal.classList.remove('hidden');
+            }
+            function closeModal() {
+                els.bankModal.classList.add('hidden');
+            }
+
+            els.btnOpenBank.addEventListener('click', openModal);
+            els.btnCloseBank.addEventListener('click', closeModal);
+            els.bankModal.addEventListener('click', (e) => {
+                if (e.target === els.bankModal) closeModal();
+            });
+
+            document.querySelectorAll('.modal-tab').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const target = btn.dataset.tab;
+                    document.querySelectorAll('.modal-tab').forEach(b => {
+                        b.classList.remove('border-indigo-600', 'text-indigo-600');
+                        b.classList.add('border-transparent', 'text-slate-500');
+                    });
+                    btn.classList.add('border-indigo-600', 'text-indigo-600');
+                    btn.classList.remove('border-transparent', 'text-slate-500');
+
+                    document.querySelectorAll('.tab-panel').forEach(panel => panel.classList.add('hidden'));
+                    document.getElementById(`tab-${target}`).classList.remove('hidden');
+                });
+            });
+
+            els.bankSearch.addEventListener('input', renderBankList);
+
+            els.btnClearSelection.addEventListener('click', () => {
+                selectedIds = [];
+                renderBankList();
+            });
+
+            els.btnAutoFill10.addEventListener('click', () => {
+                const need = 10 - selectedIds.length;
+                if (need <= 0) {
+                    showToast('已經選滿 10 題囉！');
+                    return;
+                }
+                const { ids } = pickUnseenRandom(need, selectedIds);
+                selectedIds.push(...ids);
+                renderBankList();
+                showToast(`已優先從未出題目自動補足至 ${selectedIds.length} 題！`, 'success');
+            });
+
+            els.btnApplySelection.addEventListener('click', () => {
+                if (selectedIds.length === 0) {
+                    showToast('請至少勾選 1 題！', 'error');
+                    return;
+                }
+                markAsUsed(selectedIds);
+                renderWorksheet();
+                closeModal();
+                showToast(`已將選取的 ${selectedIds.length} 題套用到考卷！`, 'success');
+            });
+
+            els.btnResetRotation.addEventListener('click', () => {
+                usedQuestionIds.clear();
+                saveUsedIds();
+                showToast('已重置出題紀錄，下一次抽題將從頭開始新一輪！', 'success');
+            });
+
+            // 出題來源模式切換（現成題庫 vs. AI API 即時出題）
+            els.btnModeBank.addEventListener('click', () => setQuizMode(false));
+            els.btnModeAi.addEventListener('click', () => setQuizMode(true));
+
+            // 自行出題與主操作按鈕
+            els.btnFocusCustom.addEventListener('click', () => {
+                els.inputCustomChars.focus();
+                els.inputCustomChars.select();
+            });
+
+            els.inputCustomChars.addEventListener('input', updateCustomCharCount);
+            els.inputCustomChars.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    generateCustomQuiz();
+                }
+            });
+
+            els.btnGenerateCustom.addEventListener('click', generateCustomQuiz);
+
+            els.btnClearCustom.addEventListener('click', () => {
+                els.inputCustomChars.value = '';
+                updateCustomCharCount();
+                els.customQuizHint.classList.add('hidden');
+                els.inputCustomChars.focus();
+            });
+
+            els.btnToggleAvailableChars.addEventListener('click', () => {
+                const isHidden = els.availableCharsBox.classList.toggle('hidden');
+                els.btnToggleAvailableChars.textContent = isHidden ? '查看題庫可用字 ▾' : '收合題庫可用字 ▴';
+            });
+
+            els.availableCharsList.addEventListener('click', (e) => {
+                const btn = e.target.closest('.quick-char-btn');
+                if (!btn) return;
+                els.inputCustomChars.value += btn.dataset.char;
+                updateCustomCharCount();
+                els.inputCustomChars.focus();
+            });
+
+            els.btnRandomPaired.addEventListener('click', pickRandomPaired10);
+            els.btnRandomAny.addEventListener('click', pickRandomAny10);
+
+            els.btnToggleAnswer.addEventListener('click', () => {
+                showAnswers = !showAnswers;
+                els.answerBtnLabel.textContent = showAnswers ? '隱藏解答' : '顯示解答';
+                renderWorksheet();
+            });
+
+            els.btnPrint.addEventListener('click', () => {
+                window.print();
+            });
+
+            // 版面微調控制項綁定
+            [
+                els.rangeFontSize,
+                els.rangeTargetSize,
+                els.rangeLineHeight,
+                els.rangeMargin,
+                els.selectFont,
+                els.chkCutLine,
+                els.chkPrintWithAnswer,
+                els.rangeBoxScale,
+                els.rangeScale
+            ].forEach(ctrl => ctrl.addEventListener('input', updateStyles));
+
+            els.inputTitle.addEventListener('input', renderWorksheet);
+
+            function autoFitScale() {
+                const vw = window.innerWidth;
+                let initScale = 85;
+                if (vw < 640) initScale = 50;
+                else if (vw < 1024) initScale = 65;
+                else if (vw < 1280) initScale = 80;
+                else initScale = 90;
+                els.rangeScale.value = initScale;
+            }
+
+            // 啟動初始化
+            loadBank();
+            loadUsedIds();
+            els.bankCountBadge.textContent = questionBank.length;
+            renderAvailableChars();
+            autoFitScale();
+            updateStyles();
+
+            // 首次開啟自動挑選 5 組常見多音字（包含盛、背、匙）並記入本輪進度
+            selectedIds = ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8', 'q9', 'q10'];
+            markAsUsed(selectedIds);
+            renderWorksheet();
+        })();
+    </script>
+</body>
+</html>
